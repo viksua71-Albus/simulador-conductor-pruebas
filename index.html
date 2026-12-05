@@ -3212,7 +3212,7 @@ $("vozStop").onclick=()=>vozCancel();
 if(SS()){try{SS().addEventListener?SS().addEventListener("voiceschanged",vozFill):(SS().onvoiceschanged=vozFill);}catch(e){}}
 syncVozUI();setTimeout(vozFill,600);setTimeout(vozFill,2500);
 // ---------- Móvil (Android) y app instalable (PWA) ----------
-const APP_VER="33.0";
+const APP_VER="34.0";
 const MQ_MOB=window.matchMedia("(max-width:899px),(max-height:520px) and (pointer:coarse)");
 function isMob(){return MQ_MOB.matches;}
 // Márgenes al encuadrar la ruta: en PC la tarjeta está a la izquierda; en móvil, abajo (vertical) o a la izquierda (horizontal)
@@ -6952,6 +6952,266 @@ function syncV33UI(){if(!$("secV33"))return;const s=v33S();document.querySelecto
 
 window.V33={S:v33S,on:V33on,R:v33R,T:v33T,G:v33G,pick:v33Pick,sty:v33Sty,styN:v33StyN,ligAsk:v33LigAsk,histAsk:v33HistAsk,memAsk:v33MemAsk,memOf:v33MemOf,fieChat:v33FieChat,reqFie:v33ReqFie,fieP:v33FieP,
   STY:V33_STY,HIST:V33_HIST,data:V33_DATA,ver:"33.0"};
+
+
+// ==================== v34: avisos de espera solo al llegar a la recogida (FIX), mensajes en ruta y cambio de punto real, «no te encuentro», sorpresas al recoger, cansancio de ALBA y rachas con bonus (todo SIMULADO) ====================
+// ---------- v34 datos (todo SIMULADO) ----------
+// Mensajes útiles en ruta: NO implican esperar
+const V34_ROPA=["una camiseta roja","una sudadera gris","un abrigo azul marino","una chaqueta vaquera","un jersey verde","una camisa blanca","un vestido amarillo","una cazadora negra","un chubasquero naranja","un plumífero morado","una camiseta del Barça","una camiseta de rayas"];
+const V34_EXTRA=["y una mochila negra","y una gorra blanca","y gafas de sol","y un paraguas rojo","con una maleta pequeña","con unos cascos grandes","y un perro pequeño en brazos","con una bolsa de deporte","y una bufanda a cuadros",""];
+const V34_INFO={
+  ropa:["Hola, llevo {ropa} {extra}. Así me ves rápido 😊","Para que me reconozcas: {ropa} {extra}.","Soy {el} de {ropa}, estoy en la acera.","Te aviso: llevo {ropa} {extra}. ¡Gracias!","Buenas, voy con {ropa}. Ya te veo en el mapa."],
+  puerta:["Estoy en la puerta de atrás, la que da a la otra calle.","Te espero en la puerta principal, junto al portal.","Estoy en la acera de enfrente, al lado del semáforo.","Estoy justo en la esquina, donde se puede parar.","Estoy en la entrada del parking, a pie de calle."],
+  otro:["Te veo en el mapa, ¡ya casi estás! 👍","Voy con mi hija pequeña, ¿tienes sitio para la mochila?","Llevo una maleta de cabina, cabe de sobra.","Soy de los que se sientan delante, si no te importa.","No me llames, que estoy en una reunión. Escríbeme si hace falta.","Estoy fuera ya, a la vista."]};
+const V34_ACK=[["vale","👍 Vale, gracias","ok"],["voy","🚗 Voy para allá","mid"]];
+// Cambio de punto de recogida (siempre a un lugar REAL: punto de OSM o dirección real de OpenStreetMap)
+const V34_CAMBIO=["¿Me puedes recoger mejor en {pl}? Está a unos {m} m de donde pedí.","Perdona, ¿cambiamos a {pl}? Allí se para mejor, a {m} m.","Me he movido un poco: estoy en {pl}, a {m} m. ¿Te viene bien?","¿Puedes venir a {pl}? Es aquí al lado, a {m} m."];
+// «No te encuentro» al llegar: dónde está el cliente
+const V34_DONDE=["en la otra puerta del edificio","en la acera de enfrente","en la puerta de atrás","en la esquina de al lado","dentro del portal, resguardad{o} del frío"];
+const V34_NOENC_Q=["Ya he llegado y no te veo. Estoy {donde}.","¿Dónde estás? Yo estoy {donde}.","No te encuentro… estoy {donde}, ¿vienes tú?","Hola, estoy {donde}. No veo tu coche."];
+const V34_NOENC_OPT=[["llamar","📞 Llamar","ok"],["escribir","💬 Escribir","mid"],["mover","🚗 Moverte hasta allí","no"]];
+const V34_NOENC_R={
+  bien:{llamar:["«¡Ah, ya te veo! Voy para allá.» Una llamada y listo.","Cogió el teléfono enseguida: «¡Voy!»","«Gracias por llamar, así es más fácil.»"],
+        escribir:["Contesta al momento: «¡Visto! Voy 🏃»","«Perfecto, ya te veo por la ventanilla 👋»","Te manda un pulgar y aparece en un minuto."],
+        mover:["Te acercas y {nm} sonríe: «¡Qué rápida! Gracias.»","Le recoges donde estaba. «Así da gusto.»","Das la vuelta a la manzana y {nm} ya está esperando, encantad{o}."]},
+  mal:{llamar:["No lo coge a la primera… al final contesta: «Es que no oía el móvil.»","Tarda en contestar y está un poco despistad{o}.","«¿Hola? No te oigo bien…» Cuesta entenderse."],
+       escribir:["Tarda en leer el mensaje. Al final aparece.","«Perdona, no había visto el mensaje.»","Lee el mensaje tarde y viene sin prisa."],
+       mover:["Das una vuelta larga por el sentido único y tardas más de la cuenta.","Te mueves, pero {nm} también se mueve… al final os encontráis.","Hay que dar la vuelta a la manzana: tardas un poco."]},
+  enfado:["«Llevo un rato esperando, ¿eh?»","«Podías haber mirado mejor la app.»","Sube con cara seria y sin decir mucho."]};
+// Sorpresas al recoger
+const V34_SUR={
+  extra:{ic:"👥",title:"Viene una persona más",q:["¡Hola! Viene también {ac}, ¿vale? No pasa nada, ¿no?","Perdona, al final somos uno más: {ac} se viene.","Hola, ¿puede venir {ac}? Es un momento, vamos al mismo sitio."],
+    ac:["mi hermana","mi amigo","mi pareja","una compañera del trabajo","mi primo","mi madre"],plus:3,why:"persona más"},
+  maleta:{ic:"🧳",title:"Una maleta enorme",q:["Llevo esta maleta grande… ¿cabe en el maletero?","Hola, perdona el tamaño de la maleta, es que me voy un mes.","¿Me ayudas con la maleta? Pesa un montón."],plus:2.5,why:"equipaje grande"}};
+const V34_SUR_OPT=[["si","✅ Aceptar","ok"],["extra","💶 Aceptar con suplemento","mid"],["no","✋ Rechazar","no"]];
+const V34_SUR_R={
+  si:{paciente:["«Muchas gracias, eres un sol.»","«Qué amable, de verdad.»"],normal:["«Genial, gracias.»","«Perfecto, gracias por la flexibilidad.»"],prisa:["«Gracias, venga, que vamos justos.»","«Bien, vámonos ya.»"],exigente:["«Lo normal, ¿no?» Pero lo valora.","«Bien.» Seco, pero contento."],simpatico:["«¡Eres la mejor! 😄»","«¡Gracias, qué maja!»"]},
+  extra:{paciente:["«Me parece justo, claro.»","«Sin problema, lo entiendo.»"],normal:["«Bueno, vale, es lo justo.»","«Vale, sin problema.»"],prisa:["«Lo que sea, pero vámonos ya.»","«Vale, vale, arranca.»"],exigente:["«¿Un suplemento? Vaya…» No le hace gracia.","«Pues lo pondré en la valoración.»"],simpatico:["«¡Hecho! Te lo has ganado 😄»","«Claro, mujer, faltaría más.»"]},
+  no:{paciente:["«Vale, lo entiendo. Nos apañamos.»","«No pasa nada, otra vez será.»"],normal:["«Bueno… vale.»","«Pues nada, como quieras.»"],prisa:["«¡Uf! Qué pérdida de tiempo.»","«Venga, da igual, vámonos.»"],exigente:["«Muy mal servicio, la verdad.»","«Esto no me lo esperaba.»"],simpatico:["«Vaya… bueno, no pasa nada 🙂»","«Ok, sin rencores.»"]}};
+const V34_SUR_NO={extra:"{ac} pide otro coche y {nm} sube sol{o}",maleta:"{nm} lleva la maleta entre las piernas, apretad{o}"};
+// Cansancio: respuestas más secas de ALBA
+const V34_SECO={seguir:["Ya… vale.","Sí, sí. Muy bien.","Hoy no estoy para mucho, pero gracias.","Mm. Ya.","Vale, vale."],
+  bromear:["Ja. Muy gracioso.","Hoy me río por dentro, ¿eh?","Qué chispa tienes. Yo hoy, ninguna.","Ya me lo contarás otro día.","Ja, ja… estoy reventada."],
+  cortar:["Mira, déjalo, que estoy muy cansada.","Hoy no, por favor.","Prefiero ir en silencio, gracias.","Estoy agotada, mejor no.","Vamos a dejarlo aquí."]};
+const V34_CANS=["Llevo {h} al volante. Necesito parar un rato.","Uf, {h} seguidas… me pesan los ojos.","Ya van {h}. Un café me vendría de lujo.","{h} conduciendo. Si no paro, voy a estar de mal humor."];
+
+// ---------- v34 lógica ----------
+const V34_DEF={espera:true,ruta:true,noenc:true,sorpresa:true,cansancio:true,racha:true};
+const V34_LBL=()=>({espera:"⏳ Los avisos de espera («bajo en 2 minutos», «me estoy vistiendo», vuelo con retraso…) llegan solo al pulsar que has llegado; la cuenta atrás empieza entonces",
+  ruta:"📍 Mensajes útiles en ruta (ropa, puerta…) y, a veces, cambio de punto a un sitio real cercano con ruta nueva",
+  noenc:"🔎 «No te encuentro» al llegar: llamas, escribes o te mueves, y el cliente reacciona según su perfil",
+  sorpresa:"🧳 Sorpresas al recoger: una persona más o una maleta enorme (aceptar, con suplemento o rechazar)",
+  cansancio:`😩 Cansancio de ${drvUp()}: horas seguidas al volante, aviso y botón de descanso (nunca bloquea el juego)`,
+  racha:"🔥 Rachas: viajes seguidos sin cancelar ni malas notas dan un bonus (simulado)"});
+const V34off=()=>!!(window.NO_V34||window.NO_V27||window.NO_V26);
+function v34S(){if(!S.settings.v34)S.settings.v34={};const s=S.settings.v34;for(const k in V34_DEF)if(s[k]==null)s[k]=V34_DEF[k];return s;}
+const V34on=k=>!V34off()&&v34S()[k]!==false;
+const v34R=()=>window.V34R||{};
+const v34rn=a=>a[Math.floor(Math.random()*a.length)];
+// Estado guardado en la partida (misma clave simConductorV1; si falta, se crea sin tocar lo demás)
+function v34G(){if(!S.v34||typeof S.v34!=="object")S.v34={};const G=S.v34;
+  if(!G.fat||typeof G.fat!=="object")G.fat={min:0,last:0,warn:0,rests:0};
+  if(!G.racha||typeof G.racha!=="object")G.racha={n:0,best:0,tot:0,bonos:0,last:null};return G;}
+function v34T(){if(!trip)return null;if(!trip.v34)trip.v34={init:0};return trip.v34;}
+function v34Log(ic,t){try{v27Log(ic,t);}catch(e){try{mlog(ic,t);}catch(_){}}}
+const v34say=(t,snd)=>{try{say("v34",t,{after:snd||undefined,tag:"v34"});}catch(e){}};
+const v34hm=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60),mm=m%60;return h?`${h} h${mm?" "+String(mm).padStart(2,"0")+" min":""}`:`${mm} min`;};
+// Llamadas de v27 que implican esperar en la recogida: solo al pulsar que has llegado
+const V34_WAITC=["baja2","maleta","noenc"];
+
+// ---------- Plan del viaje (al aceptar) ----------
+function v34Plan(T,T7){const r=trip.r,F=v34R(),now=Date.now(),urb=r.svc==="urbano",at=(k,a,b)=>now+(F[k]!=null?F[k]*1000:rnd(a,b)*1000);
+  const dropLate=()=>{if(trip.ev&&Array.isArray(trip.ev.plan))trip.ev.plan=trip.ev.plan.filter(e=>!(e.type==="tarde"&&e.st==="pending"&&!e.aqui));};
+  if(r.call==="noenc"&&V34on("noenc")){T7.callDone=1;T7.callAt=0;T.noenc=1;}
+  else if(V34on("espera")&&r.call&&V34_WAITC.includes(r.call)){T7.callAt=0;T7.callPend=false;T.waitCall=r.call;dropLate();}
+  if(V34on("espera")&&r.fl){T7.flAt=0;T.flArr=1;}
+  const plain=urb&&!r.fl&&!(r.pts&&r.pts.length)&&!r.hail;
+  if(plain&&V34on("ruta")&&!r.call&&(F.info||(F.info==null&&Math.random()<.35))){T.info=F.info&&F.info!==true?F.info:wpick([["ropa",38],["puerta",22],["otro",18],["cambio",22]]);T.infoAt=at("infoAt",10,35);T.ropa=v34rn(V34_ROPA);
+    if(T.info==="cambio")v34CambPrep(T);}
+  if(plain&&V34on("noenc")&&!T.noenc&&(F.noenc||(F.noenc==null&&Math.random()<.1)))T.noenc=1;
+  if(T.noenc){dropLate();v34NoEncPrep(T);}
+  const pax=1+((r.comps||[]).length),seats=r.seats||pax;
+  if(urb&&V34on("sorpresa")&&(F.sur||(F.sur==null&&Math.random()<.1))){let k=F.sur&&F.sur!==true?F.sur:(Math.random()<.5?"extra":"maleta");if(k==="extra"&&seats>=4)k="maleta";T.sur=k;}}
+// Punto real cercano: lugar de OpenStreetMap ya cargado o, si no, dirección real (Photon/OSM). Nunca inventado.
+const V34_BADPL=/autov[ií]a|autopista|carretera|circunvalaci|enlace|salida|lateral|t[úu]nel|variante|ronda de|^\s*[A-Z]{1,2}-\d/i;
+const v34PlOk=(p,r)=>!!(p&&p.name&&p.name.length>=4&&/^[A-ZÁÉÍÓÚÑ0-9¡¿"«]/.test(p.name)&&!V34_BADPL.test(p.name)&&p.name!==plOf(r,"pu").name);
+function v34CambPrep(T){const r=trip.r,T0=trip;try{const c=poolNear(r.pickup,.5).filter(p=>v34PlOk(p,r)&&p.cat&&p.lat!=null&&hav(r.pickup,[p.lat,p.lon])>=.07);
+    if(c.length){const p=v34rn(c);T.camb=Object.assign({},p,{kind:p.kind||"poi",src:p.src||"OSM"});return;}}catch(e){}
+  const a=Math.random()*Math.PI*2,d=rnd(.15,.3),pt=[r.pickup[0]+Math.cos(a)*d/111,r.pickup[1]+Math.sin(a)*d/(111*Math.cos(r.pickup[0]*Math.PI/180))];
+  Promise.race([reverseAddr(pt),new Promise(z=>setTimeout(()=>z(null),6000))]).then(x=>{if(x&&trip===T0&&v34PlOk(x,r)){T.camb=x;S.trip=trip;save();}}).catch(()=>{});}
+function v34NoEncPrep(T){const r=trip.r,T0=trip,a=Math.random()*Math.PI*2,d=rnd(.08,.16),pt=[r.pickup[0]+Math.cos(a)*d/111,r.pickup[1]+Math.sin(a)*d/(111*Math.cos(r.pickup[0]*Math.PI/180))];
+  if(v34R().noencPl!=null){T.noencPl=v34R().noencPl||null;return;}
+  if(Math.random()<.5)Promise.race([reverseAddr(pt),new Promise(z=>setTimeout(()=>z(null),6000))]).then(x=>{if(x&&x.kind==="street"&&trip===T0&&v34PlOk(x,r)){T.noencPl=x.name;S.trip=trip;save();}}).catch(()=>{});}
+{const _i=v27Init;v27Init=function(){const T7=_i.apply(this,arguments);try{if(T7&&trip&&trip.r&&trip.r.svc!=="paquete"&&!V34off()){const T=v34T();if(!T.init){T.init=Date.now();v34Plan(T,T7);S.trip=trip;save();}}}catch(e){console.error(e);}return T7;};}
+// Sin avisos de espera durante el trayecto: la llamada cerca de la recogida (v32) no salta para estas
+{const _n=v32NearPu;v32NearPu=function(){try{if(trip&&trip.v34&&trip.v34.waitCall&&V34on("espera"))return false;}catch(e){}return _n.apply(this,arguments);};}
+
+// ---------- (1) Mensajes útiles en ruta (no implican esperar) ----------
+function v34Info(){const r=trip.r,p=r.per||{},nm=pnom(r),T=v34T();let k=T.info;
+  if(k==="cambio"){if(T.camb&&!T.cambDone)return v34CambAsk();k="puerta";}
+  let line=v34rn(V34_INFO[k]||V34_INFO.ropa).replace("{ropa}",T.ropa||v34rn(V34_ROPA)).replace("{extra}",v34rn(V34_EXTRA));
+  line=v33G(line,p,nm).replace(/\s+([.,!])/g,"$1").replace(/\s{2,}/g," ").trim();T.infoK=k;
+  v27Ask({k:"v34info",ic:"💬",title:`Mensaje de ${nm}`,body:`<div class="v26q">«${esc(line)}»</div><div class="sub">Mensaje en ruta: solo información, no tienes que esperar. <span class="simtag">simulado</span></div>`,
+    opts:V34_ACK,snd:"v27llamada",voz:`${nm} te escribe: ${line}`,timeout:40000,
+    on:a=>{const T=v34T();if(!T)return;T.infoTxt=line;if(a!=="ign")v26Eff(v27Key(r),.03,"me contestó enseguida al mensaje");v34Log("💬",`Mensaje de ${nm} en ruta: «${line}»${a==="ign"?" (sin contestar)":""}`);S.trip=trip;save();if(!animating)showTrip(false);}});}
+function v34CambAsk(){const r=trip.r,p=r.per||{},nm=pnom(r),T=v34T(),pl=T.camb,m=Math.max(50,Math.round(hav(r.pickup,[pl.lat,pl.lon])*1000/10)*10);T.cambDone=1;
+  const q=v33G(v34rn(V34_CAMBIO).replace("{pl}",pl.name).replace("{m}",m),p,nm);
+  v27Ask({k:"v34cambio",ic:"📍",title:`${nm} pide cambiar el punto`,body:`<div class="v26q">«${esc(q)}»</div><div class="sub">📍 ${esc(pl.name)}${pl.cat?" · "+esc(pl.cat):""} — lugar real (${esc(pl.src||"OpenStreetMap")}). Si aceptas, se recalcula la ruta. <span class="simtag">simulado</span></div>`,
+    opts:[["si","✅ Vale, cambio el punto","ok"],["no","✋ Mejor donde pediste","no"]],snd:"v27llamada",voz:`${nm} te pide cambiar el punto de recogida a ${pl.name}.`,
+    on:a=>{const T=v34T(),T7=v27T();if(!T)return;T.cambA=a;
+      if(a==="si"){v26Eff(v27Key(r),.06,"se adaptó al cambio de punto sin problema");v34Cambio(pl);}
+      else{if(a==="no"&&T7)T7.puW.push([r2(rnd(1,2)),"viene andando al punto de la app"]);v26Eff(v27Key(r),-.04,"");v34Log("📍",`${nm} quería cambiar el punto a ${pl.name}: ${a==="no"?"le pides que venga al punto de la app":"sin respuesta"}`);S.trip=trip;save();}}});}
+async function v34Cambio(pl){const T0=trip;if(!T0)return;const r=T0.r,np=[+pl.lat,+pl.lon],st=T0.start||r.start||S.driver;toast("🧭 Recalculando la ruta al nuevo punto…");
+  let R=null;try{R=await Promise.race([osrmRoute([st,np,r.dest]),new Promise(z=>setTimeout(()=>z(null),8000))]);}catch(e){}
+  if(trip!==T0||T0.phase!==1||T0.atPickup)return;const T=v34T(),old=plOf(r,"pu").name;
+  if(R&&R.legs&&R.legs.length>=2&&R.geo&&R.geo.length>=2){r.pickup=R.wps[1].loc;r.route.toPickup=R.geo[0];r.route.segs=[R.geo[1]];r.pickupDist=R.legs[0].km;r.pickupMin=R.legs[0].s*1.2/60;r.segKm=[R.legs[1].km];r.segMin=[R.legs[1].s*1.2/60];T.cambRt="osrm";}
+  else{r.pickup=np;r.route.toPickup=[st,np];r.route.segs=[[np,r.dest]];r.pickupDist=hav(st,np)*ROAD;r.pickupMin=r.pickupDist/22*60;r.segKm=[hav(np,r.dest)*ROAD];r.segMin=[r.segKm[0]/22*60+3];T.cambRt="aprox";}
+  recompute(r);r.pu=Object.assign({},pl,{detail:[pl.detail||"","nuevo punto pedido por el cliente"].filter(Boolean).join(" · ")});r.from=pl.name;
+  const T7=v27T();if(T7)T7.puAdj=null;T.cambOk={name:pl.name,old,rt:T.cambRt};
+  v34Log("📍",`Nuevo punto de recogida: ${pl.name} (antes: ${old}) · ruta recalculada${T.cambRt==="aprox"?" (aproximada: sin conexión con el servidor de rutas)":""}`);
+  S.trip=trip;save();if(!animating)showTrip(true);toast(`📍 Nuevo punto: ${pl.name} · ruta recalculada`);v34say(`Nuevo punto de recogida: ${pl.name}. Ruta recalculada.`);}
+
+// ---------- FIX + (2) Al pulsar que has llegado ----------
+function v34Hold(fn,patch){const _a=v27Ask;v27Ask=function(q){v27Ask=_a;try{if(patch)patch(q);const old=q.on;q.on=function(a){const out=old&&old.apply(this,arguments);
+      try{if(trip&&trip.phase===1&&!(trip.v27&&trip.v27.flA==="cancel"))setTimeout(()=>{try{pickedUp();}catch(e){console.error(e);}},60);}catch(e){}return out;};}catch(e){console.error(e);}return _a(q);};
+  try{fn();}finally{v27Ask=_a;}}
+function v34Patch(txt){const _a=v27Ask;v27Ask=function(q){v27Ask=_a;try{if(q&&q.body)q.body=String(q.body).replace(/Llamada (antes de|cerca de) la recogida \(simulada\)\./,txt);}catch(e){}return _a(q);};return ()=>{v27Ask=_a;};}
+{const _pu=pickedUp;pickedUp=function(){try{if(!V34off()&&trip&&trip.r&&trip.r.svc!=="paquete"&&trip.phase===1&&!animating&&!(trip.ev&&trip.ev.cur)&&!(trip.inc&&trip.inc.cur!=null)&&!v27Busy()&&!(typeof V26C!=="undefined"&&V26C&&V26C.trip)){
+    const T7=v27T();if(T7&&!T7.init)v27Init();const T=v34T(),r=trip.r;
+    if(T&&T7){
+      if(T.flArr&&r.fl&&!T7.flA&&!T.flAsked){T.flAsked=1;T.arrAt=Date.now();S.trip=trip;save();
+        v34Hold(()=>v27Flight(),q=>{q.body=String(q.body||"").replace(/Si esperas, el cronómetro real empieza al llegar al aeropuerto/,"Ya estás en el aeropuerto: si esperas, la cuenta atrás empieza ahora");q.title="Al llegar: vuelo con retraso (simulado)";});return;}
+      if(T.waitCall&&!T7.callDone){T7.callDone=1;T7.callHold=1;T7.callAt=0;T.arrAt=Date.now();S.trip=trip;save();const un=v34Patch("Te llama al llegar a la recogida (simulado). Si hay que esperar, la cuenta atrás empieza ahora.");try{v27Call();}finally{un();}return;}
+      if(T.noenc&&!T.noencDone&&V34on("noenc")){T.noencDone=1;T.arrAt=Date.now();S.trip=trip;save();v34NoEncAsk();return;}}}}catch(e){console.error(e);}
+  return _pu.apply(this,arguments);};}
+function v34NoEncBest(p){const F=v34R();if(F.best)return F.best;const t=tempOf(p);if((p.edad||40)>=60)return "llamar";if(t==="prisa"||t==="exigente")return "mover";if((p.edad||40)<35)return "escribir";return (p.nom||"x").length%2?"llamar":"escribir";}
+function v34NoEncAsk(){const r=trip.r,p=r.per||{},nm=pnom(r),T=v34T(),donde=T.noencPl?"en "+T.noencPl:v33G(v34rn(V34_DONDE),p,nm),q=v34rn(V34_NOENC_Q).replace("{donde}",donde);T.noencWhere=donde;
+  v27Ask({k:"v34noenc",ic:"🔎",title:`No ves a ${nm}`,body:`<div class="v26q">«${esc(q)}»</div><div class="sub">Has llegado al punto de recogida y no ves a ${esc(nm)}. ¿Cómo lo resuelves? Cada cliente prefiere una cosa. <span class="simtag">simulado</span></div>`,
+    opts:V34_NOENC_OPT,snd:"v27llamada",voz:`No ves a ${nm}. Te escribe: ${q}`,on:a=>v34NoEncAns(a,donde)});}
+function v34NoEncAns(a,donde){const r=trip.r,p=r.per||{},nm=pnom(r),T=v34T(),T7=v27T(),t=tempOf(p),best=v34NoEncBest(p),ign=a==="ign";if(ign)a="escribir";
+  let min,w,txt,why;const R=V34_NOENC_R;
+  if(!ign&&a===best){min=rnd(.5,1);w=t==="simpatico"?.1:.08;txt=v34rn(R.bien[a]);why={llamar:"me llamó enseguida, muy resolutiva",escribir:"me escribió y nos encontramos al momento",mover:"vino a buscarme donde estaba, un detalle"}[a];}
+  else if(!ign&&a==="mover"){min=rnd(1.2,2);w=-.02;txt=v34rn(R.mal.mover);why="";}
+  else{min=rnd(1.5,3);w=ign?-.15:-.08;txt=ign?"No contestas y te toca buscar a pie.":v34rn(R.mal[a]);why="nos costó encontrarnos";if(t==="prisa"||t==="exigente"){w-=.07;txt+=" "+v34rn(R.enfado);why="me hizo esperar para encontrarnos";}}
+  txt=v33G(txt.replace(/\{nm\}/g,nm),p,nm);min=r2(min);
+  const reason={llamar:"le llamas y viene hasta el coche",escribir:"le escribes y viene hasta el coche",mover:"te mueves hasta donde está"}[a];
+  if(T7){T7.puW=T7.puW||[];T7.puW.push([min,reason]);if(a==="mover")T7.puAdj=donde.replace(/^en /,"");}
+  T.noencA={a,best,ok:a===best&&!ign};v26Eff(v27Key(r),w,why);
+  v34Log("🔎",`No veías a ${nm} (${donde}) · ${{llamar:"le llamas",escribir:"le escribes",mover:"te mueves"}[a]}${ign?" (sin contestar)":""}: ${txt}`);
+  toast(`🔎 ${txt.length>110?txt.slice(0,108)+"…":txt}`);v34say(txt);S.trip=trip;save();
+  setTimeout(()=>{try{pickedUp();}catch(e){console.error(e);}},60);}
+
+// ---------- (3) Sorpresas al recoger ----------
+const v34Plus=k=>(V34_SUR[k]||{plus:2}).plus;
+function v34SurAsk(){const r=trip.r,p=r.per||{},nm=pnom(r),T=v34T(),D=V34_SUR[T.sur];if(!D)return;const ac=T.sur==="extra"?(T.surAc||(T.surAc=v34rn(D.ac))):"";
+  const q=v33G(v34rn(D.q).replace("{ac}",ac),p,nm),plus=v34Plus(T.sur),pax=1+((r.comps||[]).length);
+  const info=T.sur==="extra"?`Reservó para ${pax} y viene ${esc(ac)} también`:"La maleta es enorme: ocupa casi todo el maletero";
+  v27Ask({k:"v34sur",ic:D.ic,title:`${D.title} (${nm})`,body:`<div class="v26q">«${esc(q)}»</div><div class="sub">${D.ic} ${info}. Suplemento si lo pides: +${eur(plus)} · ${esc(tempName(p))}. <span class="simtag">simulado</span></div>`,
+    opts:V34_SUR_OPT,snd:"v27llamada",voz:`${nm}: ${q}`,on:a=>v34SurAns(a,ac)});}
+function v34SurAns(a,ac){const r=trip.r,p=r.per||{},nm=pnom(r),T=v34T(),D=V34_SUR[T.sur],t=tempOf(p);if(a==="ign")a="si";
+  const W={si:{paciente:.1,normal:.1,prisa:.08,exigente:.06,simpatico:.15},extra:{paciente:0,normal:-.03,prisa:-.05,exigente:-.18,simpatico:.02},no:{paciente:-.05,normal:-.1,prisa:-.12,exigente:-.25,simpatico:-.05}}[a];
+  const re=v34rn(V34_SUR_R[a][t]||V34_SUR_R[a].normal);let extra="";
+  if(a==="extra"){const plus=v34Plus(T.sur);trip.ev=trip.ev||evNew();trip.ev.money=trip.ev.money||{wait:0,fee:0,tip:0};trip.ev.money.fee=r2((trip.ev.money.fee||0)+plus);
+    trip.ev.log.push({ic:"💶",t:`Suplemento por ${D.why}: +${eur(plus)} (simulado)`});T.surPlus=plus;extra=` · +${eur(plus)}`;}
+  if(a==="no")extra=" · "+v33G(V34_SUR_NO[T.sur].replace("{ac}",ac).replace("{nm}",nm),p,nm);
+  v26Eff(v27Key(r),W[t]!=null?W[t]:W.normal,a==="si"?(T.sur==="extra"?"dejó subir a mi acompañante sin problema":"me ayudó con la maleta enorme"):a==="extra"?(W[t]<0?"me cobró un suplemento":""):(T.sur==="extra"?"no dejó subir a mi acompañante":"no quiso llevar mi maleta en el maletero"));
+  T.surA=a;const lbl={si:"aceptas",extra:"aceptas con suplemento",no:"rechazas"}[a];
+  v34Log(D.ic,`${D.title}: ${lbl}${extra}. ${nm}: ${re}`);toast(`${D.ic} ${nm}: ${re}`);v34say(`${nm}: ${re}`);S.trip=trip;save();if(!animating)showTrip(false);}
+
+// ---------- (4) Cansancio de ALBA ----------
+const V34_F1=240,V34_F2=360; // minutos seguidos al volante (simulados): aviso y mal humor
+function v34FatLvl(){if(!V34on("cansancio"))return 0;const F=v34R(),m=F.fatMin!=null?F.fatMin:v34G().fat.min;return m>=V34_F2?2:m>=V34_F1?1:0;}
+function v34FatMin(){const F=v34R();return F.fatMin!=null?F.fatMin:v34G().fat.min;}
+function v34FatAdd(min){const G=v34G(),now=Date.now();if(G.fat.last&&now-G.fat.last>2*3600e3&&G.fat.min>0){G.fat.min=0;G.fat.warn=0;toast(`☕ ${drvN()} ha descansado fuera del juego: cansancio a cero`);}
+  G.fat.min=r2(G.fat.min+Math.max(0,+min||0));G.fat.last=now;save();}
+function v34FatWarn(){if(!V34on("cansancio"))return;const G=v34G(),l=v34FatLvl();if(!l||G.fat.warn>=l)return;G.fat.warn=l;save();
+  const h=v34hm(v34FatMin()),line=v34rn(V34_CANS).replace("{h}",h);
+  setTimeout(()=>{try{v26Ask({k:"v34cans",ic:"😩",trip:false,vcat:"v34",title:l>=2?`${drvN()} está agotada`:`${drvN()} necesita descansar`,
+    body:`<div class="v26q">«${esc(line)}»</div><div class="sub">${l>=2?"Si sigue sin parar, contestará de malas y las notas bajarán más.":"Si no descansa, sus respuestas serán más secas y las notas bajarán un poco."} Tú decides: no se bloquea nada. <span class="simtag">simulado</span></div>`,
+    opts:[["rest","☕ Descansar 20 min","ok"],["seguir","🚗 Seguir conduciendo","no"]],snd:"warn",voz:`${drvVoz()}: ${line}`,on:a=>{if(a==="rest")v34Rest();else{v34Log("😩",`${drvN()} sigue conduciendo cansada (${h})`);}}});}catch(e){console.error(e);}},2500);}
+function v34Rest(){if(trip){toast("☕ Podrás descansar al terminar el viaje");return false;}const G=v34G(),was=G.fat.min;G.fat={min:0,last:Date.now(),warn:0,rests:(G.fat.rests||0)+1};save();
+  try{if(window.V34R&&window.V34R.fatMin!=null)delete window.V34R.fatMin;}catch(e){}
+  toast(`☕ ${drvN()} descansa 20 minutos (simulado). ¡Vuelve con energía!`);v34say(`${drvVoz()} se toma un descanso. Vuelve con energía.`);try{mlog("☕",`Descanso de ${drvN()} tras ${v34hm(was)} al volante (simulado)`);}catch(e){}
+  try{v29Note(`☕ Descanso tras ${v34hm(was)} al volante.`);}catch(e){}v34UI();return true;}
+// Respuestas más secas cuando está cansada
+{const _p=v33Pick;v33Pick=function(key,arr){try{const l=v34FatLvl();if(l&&typeof key==="string"&&key.indexOf("alba_")===0){const a=key.slice(5);if(V34_SECO[a]&&Math.random()<(l>=2?.75:.4)){if(trip&&trip.v34)trip.v34.seco=(trip.v34.seco||0)+1;return _p.call(this,"seco_"+a,V34_SECO[a]);}}}catch(e){}return _p.apply(this,arguments);};}
+function v34Fat2(){const l=v34FatLvl(),T=v34T();if(!l||!T||T.fatDone)return;T.fatDone=l;
+  v26Eff(v27Key(trip.r),l>=2?-.2:-.08,l>=2?"la conductora iba de mal humor, muy seca":"la conductora parecía cansada");
+  v34Log("😩",`${drvN()} lleva ${v34hm(v34FatMin())} al volante: ${l>=2?"va de mal humor":"se nota cansada"} (afecta a la nota)`);}
+
+// ---------- (5) Rachas con premio ----------
+const V34_RSTEP=5;
+const v34Bono=n=>n>0&&n%V34_RSTEP===0?Math.min(8,2*(n/V34_RSTEP)):0;
+let v34SumNote=null;
+function v34Racha(e){if(!V34on("racha")||!e)return null;const G=v34G(),R=G.racha;
+  if(e.status==="ok"){if((e.rate||0)>=4){R.n++;R.best=Math.max(R.best,R.n);const b=v34Bono(R.n);
+      if(b){R.tot=r2(R.tot+b);R.bonos++;S.stats.earn+=b;S.stats.net+=b;e.gross=r2((e.gross||0)+b);if(e.net!=null)e.net=r2(e.net+b);e.v34bono=b;toast(`🔥 ¡Racha de ${R.n} viajes! Bonus +${eur(b)} (simulado)`);v34say(`Racha de ${R.n} viajes. Bonus de ${eur(b)}.`);}
+      R.last={t:"ok",n:R.n,ts:Date.now()};e.v34racha=R.n;save();return {n:R.n,b,next:V34_RSTEP-R.n%V34_RSTEP};}
+    const was=R.n;R.n=0;R.last={t:"nota",rate:e.rate,was,ts:Date.now()};e.v34racha=0;save();return {broke:"nota",rate:e.rate,was};}
+  if(e.status==="cancelado"){const was=R.n;R.n=0;R.last={t:"cancel",was,ts:Date.now()};save();if(was)toast(`💔 Racha rota: has cancelado (llevabas ${was})`);return {broke:"cancel",was};}
+  return null;}
+{const _ft=finishTrip;finishTrip=function(){const T0=trip,r=T0&&T0.r,u0=S.history[0]&&S.history[0].uid;const v=_ft.apply(this,arguments);
+  try{const e=S.history[0];if(T0&&e&&e.uid!==u0){if(!V34off()){const w=((T0.v27&&T0.v27.waits)||[]).reduce((a,x)=>a+(+x.min||0),0);v34FatAdd((+r.min||0)+(+r.pickupMin||0)+w);
+      if(r.svc!=="paquete"){v34SumNote=v34Racha(e);if(e.v34bono){try{renderStats();}catch(_){}}}v34FatWarn();v34UI();}}}catch(err){console.error(err);}return v;};}
+{const _he=historyEntry;historyEntry=function(r,status,rate,ex){const v=_he.apply(this,arguments);try{if(status==="cancelado"&&r&&r.svc!=="paquete"&&!V34off()){v34Racha(S.history[0]);v34FatAdd((+r.pickupMin||0)*.5);v34UI();}
+  const e=S.history[0],T=trip&&trip.r===r?trip.v34:null;if(e&&T&&(T.sur||T.noencA||T.cambOk||T.infoTxt))e.v34={sur:T.sur?{k:T.sur,a:T.surA||null,plus:T.surPlus||0}:null,noenc:T.noencA||null,camb:T.cambOk||null,info:T.infoK||null};}catch(err){console.error(err);}return v;};}
+{const _s=showSummary;showSummary=function(o){const v=_s.apply(this,arguments);try{const box=$("tSum"),n=v34SumNote;v34SumNote=null;if(box&&!V34off()){const acts=box.querySelector(".acts");let h="";
+    if(n&&V34on("racha")){if(n.b)h+=`<div class="row v34row"><span>🔥 ¡Racha de ${n.n} viajes sin cancelar ni malas notas! <span class="simtag">simulado</span></span><span style="color:var(--acc);font-weight:800;white-space:nowrap">+${eur(n.b)}</span></div>`;
+      else if(n.broke)h+=`<div class="row v34row"><span>💔 Racha rota${n.broke==="nota"?" por una nota de "+n.rate+"★":""}${n.was?" (llevabas "+n.was+")":""}</span><span>0</span></div>`;
+      else h+=`<div class="row v34row"><span>🔥 Racha: ${n.n} viaje${n.n>1?"s":""} seguido${n.n>1?"s":""} · bonus en ${n.next}</span><span>${"🔥".repeat(Math.min(5,n.n%V34_RSTEP||V34_RSTEP))}</span></div>`;}
+    if(V34on("cansancio")){const l=v34FatLvl();h+=`<div class="row v34row"><span>${l?"😩":"⏱️"} ${esc(drvN())} lleva ${v34hm(v34FatMin())} al volante${l?" · necesita descansar":""}</span><span>${l?`<button class="mbtn" id="v34SumRest">☕ Descansar</button>`:""}</span></div>`;}
+    if(h&&acts){acts.insertAdjacentHTML("beforebegin",h);const b=$("v34SumRest");if(b)b.onclick=()=>{if(v34Rest())b.closest(".row").innerHTML=`<span>☕ ${esc(drvN())} ha descansado</span><span></span>`;};}}}catch(e){console.error(e);}return v;};}
+
+// ---------- Interfaz: indicador en el mapa, «Hoy» y etiquetas ----------
+function v34UI(){try{const on=!V34off()&&(V34on("cansancio")||V34on("racha")),m=$("map");let hud=$("v34hud");
+  if(!on){if(hud)hud.hidden=true;const h=$("v34Hoy");if(h)h.hidden=true;return;}
+  if(!hud&&m){m.insertAdjacentHTML("beforeend",`<div id="v34hud"></div>`);hud=$("v34hud");try{L.DomEvent.disableClickPropagation(hud);L.DomEvent.disableScrollPropagation(hud);}catch(e){}}
+  const G=v34G(),l=v34FatLvl(),fm=v34FatMin(),R=G.racha,parts=[];
+  if(V34on("racha"))parts.push(`<span title="Viajes seguidos sin cancelar ni notas bajas (bonus cada ${V34_RSTEP}, simulado)">🔥 ${R.n}</span>`);
+  if(V34on("cansancio"))parts.push(`<span class="${l?"v34t":""}" title="Horas seguidas al volante (simulado)">${l>=2?"😫":l?"😩":"⏱️"} ${v34hm(fm)}</span>`+(l?`<button id="v34hudRest" title="Descansar">☕</button>`:""));
+  if(hud){hud.hidden=false;const html=parts.join("");if(hud.dataset.h!==html){hud.dataset.h=html;hud.innerHTML=html;const b=$("v34hudRest");if(b)b.onclick=e=>{e.stopPropagation();v34Rest();};}}
+  let hoy=$("v34Hoy");const sh=$("hoyShift");if(!hoy&&sh){sh.insertAdjacentHTML("afterend",`<div id="v34Hoy" class="v34hoy"></div>`);hoy=$("v34Hoy");}
+  if(hoy){hoy.hidden=false;const nb=v34Bono(R.n+V34_RSTEP-R.n%V34_RSTEP);const html=`${V34on("racha")?`<div>🔥 <b>Racha: ${R.n}</b> · mejor ${R.best} · bonus ganados ${eur(R.tot)} <span class="simtag">simulado</span><br><span class="m">Próximo bonus (+${eur(nb)}) en ${V34_RSTEP-R.n%V34_RSTEP} viaje${V34_RSTEP-R.n%V34_RSTEP>1?"s":""} sin cancelar ni notas de 3★ o menos.</span></div>`:""}
+    ${V34on("cansancio")?`<div>${l?"😩":"⏱️"} <b>${esc(drvN())}: ${v34hm(fm)} al volante</b>${l?` · <span style="color:var(--warn,#f5a623)">${l>=2?"agotada: contesta de malas":"cansada: más seca"}</span>`:""} <button class="mbtn" id="v34HoyRest">☕ Descansar</button><br><span class="m">Aviso a las ${V34_F1/60} h; a las ${V34_F2/60} h, de mal humor. Nunca bloquea el juego.</span></div>`:""}`;
+    if(hoy.dataset.h!==html){hoy.dataset.h=html;hoy.innerHTML=html;const b=$("v34HoyRest");if(b)b.onclick=()=>v34Rest();}}}catch(e){console.error(e);}}
+setInterval(()=>{try{v34UI();}catch(e){}},5000);
+{const st=document.createElement("style");st.textContent=`#v34hud{position:absolute;left:12px;top:122px;z-index:500;display:flex;gap:6px;align-items:center;font-size:12px;font-weight:700;color:#e8eef5;background:rgba(15,20,27,.82);border:1px solid #2c3644;border-radius:10px;padding:3px 8px;pointer-events:auto}
+#v34hud .v34t{color:#f5a623}#v34hud button{background:#2a3a2f;color:#fff;border:1px solid #3d5a45;border-radius:8px;padding:0 6px;font-size:13px;cursor:pointer}
+.v34hoy{display:grid;gap:6px;margin:0 0 8px;padding:8px 10px;border:1px solid #2c3644;border-radius:10px;background:rgba(255,255,255,.03);font-size:13px}.v34hoy .m{color:#9fb3c8;font-size:12px}.v34hoy .mbtn{margin-left:6px;padding:2px 8px}
+.v34row{border-top:1px dashed #2c3644}
+@media (min-width:901px){#v34hud{top:auto;left:auto;bottom:34px;right:12px}}`;document.head.appendChild(st);}
+{const _cx=ctxHTML;ctxHTML=function(r){let h=_cx.apply(this,arguments);if(V34off()||!r||r.svc==="paquete")return h;
+  try{const inTrip=trip&&trip.r===r,T=inTrip&&trip.v34,tags=[];
+    if(T&&T.infoTxt&&trip.phase===1)tags.push(`<span class="v26tag v27s" title="Mensaje del cliente en ruta (simulado)">💬 «${esc(T.infoTxt.length>60?T.infoTxt.slice(0,58)+"…":T.infoTxt)}»</span>`);
+    if(T&&T.cambOk)tags.push(`<span class="v26tag v27s" title="Lugar real; ruta recalculada">📍 Punto cambiado: ${esc(T.cambOk.name)}${T.cambOk.rt==="aprox"?" (ruta aproximada)":""}</span>`);
+    if(T&&T.surA){const D=V34_SUR[T.sur];tags.push(`<span class="v26tag v27s">${D.ic} ${T.sur==="extra"?"Una persona más":"Maleta enorme"}: ${T.surA==="si"?"aceptada":T.surA==="extra"?"con suplemento +"+eur(T.surPlus||0):"rechazada"}</span>`);}
+    if(inTrip&&v34FatLvl())tags.push(`<span class="v26tag v27s" title="Horas seguidas al volante (simulado)">${v34FatLvl()>=2?"😫 Agotada":"😩 Cansada"} (${v34hm(v34FatMin())})</span>`);
+    if(inTrip&&V34on("racha")&&v34G().racha.n)tags.push(`<span class="v26tag v27" title="Viajes seguidos sin cancelar ni malas notas (simulado)">🔥 Racha ${v34G().racha.n}</span>`);
+    if(tags.length){if(/class="v26tags/.test(h))h=h.replace(/(<div class="v26tags[^"]*"[^>]*>)/,"$1"+tags.join(""));else h+=`<div class="v26tags" style="margin:4px 0">${tags.join("")}</div>`;}}catch(e){console.error(e);}
+  return h;};}
+
+// ---------- Pulso v34 (cada segundo) ----------
+function v34Tick(){if(V34off()||!trip||!trip.r||trip.r.svc==="paquete")return;const T=trip.v34;if(!T||!T.init)return;const now=Date.now(),F=v34R();
+  if(animating||v27Busy()||(trip.ev&&trip.ev.cur)||(trip.inc&&trip.inc.cur!=null))return;
+  if(typeof V26C!=="undefined"&&(V26C||V26Q.some(q=>q.trip)))return;
+  if(trip.phase===1&&!trip.atPickup){if(T.infoAt&&now>=T.infoAt){T.infoAt=0;S.trip=trip;save();return v34Info();}return;}
+  if(trip.phase===2){if(!T.p2){T.p2=now;try{v34Fat2();}catch(e){}S.trip=trip;save();}
+    if(T.sur&&!T.surDone&&now-T.p2>=(F.surAt!=null?F.surAt*1000:1500)){T.surDone=1;S.trip=trip;save();return v34SurAsk();}}}
+setInterval(()=>{try{v34Tick();}catch(e){console.error(e);}},1000);
+
+// ---------- Ajustes ----------
+function syncV34UI(){if(!$("secV34"))return;const s=v34S();document.querySelectorAll("#secV34 input[data-v34k]").forEach(c=>c.checked=!!s[c.dataset.v34k]);const st=$("v34St");if(st){const G=v34G();st.textContent=`Racha actual ${G.racha.n} (mejor ${G.racha.best}, ${G.racha.bonos} bonus, ${eur(G.racha.tot)}) · ${drvN()}: ${v34hm(v34FatMin())} al volante, ${G.fat.rests||0} descansos.`;}}
+{const a=$("secV33")||$("secV32")||$("secV31");if(a&&!$("secV34")&&!V34off()){v34S();v34G();const LB=V34_LBL();a.insertAdjacentHTML("afterend",`<div class="sec" id="secV34"><h2>Versión 34: recogidas, cansancio y rachas <span class="v29ver">v${APP_VER}</span></h2>
+  ${Object.keys(LB).map(k=>`<label><input type="checkbox" data-v34k="${k}"> ${LB[k]}</label>`).join("")}
+  <div class="sub" id="v34St"></div><div class="rowb" style="margin-top:6px"><button class="mbtn" id="v34Rest">☕ Descansar ahora (simulado)</button></div>
+  <div class="sub">Los cambios de punto usan siempre lugares o calles reales de OpenStreetMap. Suplementos, bonus, cansancio y reacciones son simulados.</div></div>`);
+  document.querySelectorAll("#secV34 input[data-v34k]").forEach(c=>c.onchange=()=>{v34S()[c.dataset.v34k]=c.checked;save();toast(LB[c.dataset.v34k].split(":")[0]+": "+(c.checked?"activado":"desactivado"));v34UI();});
+  $("v34Rest").onclick=()=>{v34Rest();syncV34UI();};}
+  try{syncV34UI();}catch(e){}}
+{const _se=syncEvUI;syncEvUI=function(){const v=_se.apply(this,arguments);try{syncV34UI();}catch(e){}return v;};}
+try{v34G();v34UI();}catch(e){}
+
+window.V34={S:v34S,on:V34on,R:v34R,G:v34G,T:v34T,info:v34Info,cambAsk:v34CambAsk,cambio:v34Cambio,noencAsk:v34NoEncAsk,noencBest:v34NoEncBest,surAsk:v34SurAsk,rest:v34Rest,fatLvl:v34FatLvl,fatMin:v34FatMin,fatAdd:v34FatAdd,fatWarn:v34FatWarn,racha:v34Racha,bono:v34Bono,ui:v34UI,WAITC:V34_WAITC,ver:"34.0"};
 
 
 </script>
