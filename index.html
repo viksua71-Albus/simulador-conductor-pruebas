@@ -3212,7 +3212,7 @@ $("vozStop").onclick=()=>vozCancel();
 if(SS()){try{SS().addEventListener?SS().addEventListener("voiceschanged",vozFill):(SS().onvoiceschanged=vozFill);}catch(e){}}
 syncVozUI();setTimeout(vozFill,600);setTimeout(vozFill,2500);
 // ---------- Móvil (Android) y app instalable (PWA) ----------
-const APP_VER="34.0";
+const APP_VER="35.0";
 const MQ_MOB=window.matchMedia("(max-width:899px),(max-height:520px) and (pointer:coarse)");
 function isMob(){return MQ_MOB.matches;}
 // Márgenes al encuadrar la ruta: en PC la tarjeta está a la izquierda; en móvil, abajo (vertical) o a la izquierda (horizontal)
@@ -7212,6 +7212,332 @@ function syncV34UI(){if(!$("secV34"))return;const s=v34S();document.querySelecto
 try{v34G();v34UI();}catch(e){}
 
 window.V34={S:v34S,on:V34on,R:v34R,G:v34G,T:v34T,info:v34Info,cambAsk:v34CambAsk,cambio:v34Cambio,noencAsk:v34NoEncAsk,noencBest:v34NoEncBest,surAsk:v34SurAsk,rest:v34Rest,fatLvl:v34FatLvl,fatMin:v34FatMin,fatAdd:v34FatAdd,fatWarn:v34FatWarn,racha:v34Racha,bono:v34Bono,ui:v34UI,WAITC:V34_WAITC,ver:"34.0"};
+
+
+// ==================== v35: paradas en ruta con cronómetro real 1:1 cobradas como espera (FIX mareo), más motivos de parada, más conversaciones y ligue, cliente con mal día, «¡corre más!» con multa, dos que ligan a la vez y mensajes después del viaje (todo SIMULADO) ====================
+// ---------- v35 datos (1): paradas en ruta con cronómetro real (todo SIMULADO) ----------
+// min: duración real en minutos [mín, máx]; m: mensajes del cliente durante la parada [fracción del tiempo, texto]; back: frases al volver al coche
+const V35_STOP={
+  aire:{ic:"🌬️",n:"toma el aire",min:[1,3],intro:["Sale del coche y respira hondo apoyad{o} en la puerta.","Baja la ventanilla, luego sale y se queda tomando el aire."],
+    m:[[.3,"Uf… ya voy, ya voy."],[.6,"Dame un minuto más, que aún me da vueltas."],[.85,"Ya estoy mejor, ya casi."]],
+    back:["Ya estoy, perdona. El aire me ha sentado de maravilla.","Listo, gracias por parar. Ya se me ha pasado.","Perdona el susto. Ya me encuentro bien."]},
+  vomito:{ic:"🤢",n:"vomita fuera del coche",min:[3,8],intro:["Sale corriendo del coche y se aparta a la cuneta.","Abre la puerta a toda prisa y se aleja unos metros."],
+    m:[[.2,"No mires, por favor… qué vergüenza."],[.45,"Dame un minuto más, que aún no estoy."],[.7,"Ya voy… me estoy limpiando."],[.9,"Ya voy, de verdad, ya casi."]],
+    back:["Perdona, qué mal rato. Menos mal que paraste.","Ya está… gracias por parar a tiempo. Te debo una.","Lo siento muchísimo. Ya estoy mejor."]},
+  bano:{ic:"🚻",n:"busca un baño",min:[5,10],intro:["Sale y va hacia {pl} a buscar un baño.","Te pide que esperes y entra en {pl}."],
+    m:[[.25,"Hay cola en el baño, dame un minuto."],[.5,"Ya voy, ya voy, que me han hecho pedir algo."],[.75,"Dame un minuto más, que ya salgo."],[.92,"¡Ya salgo!"]],
+    back:["Ya estoy, perdona la espera. Había cola.","Listo. Me he tenido que tomar un café para usar el baño.","Uf, qué alivio. Gracias por esperarme."]},
+  llamada:{ic:"📞",n:"atiende una llamada importante",min:[2,7],intro:["Baja del coche con el móvil en la oreja y se aleja para hablar.","Sale a hablar fuera: «Es importante, perdona»."],
+    m:[[.3,"Un momento, que es del trabajo."],[.6,"Dame un minuto más, que ya termino."],[.85,"Ya cuelgo, ya voy."]],
+    back:["Perdona, era muy importante. Ya podemos seguir.","Listo, gracias por la paciencia. Era una entrevista de trabajo.","Ya está. No podía hablar de eso delante de nadie, perdona."]},
+  olvido:{ic:"🔑",n:"vuelve a por lo que se ha dejado",min:[4,9],intro:["Volvéis a {pl} y sube corriendo a por {obj}.","Das la vuelta hasta {pl} y baja a buscar {obj}."],
+    m:[[.3,"No lo encuentro… un momento."],[.6,"Dame un minuto más, que estaba en el otro bolso."],[.85,"¡Lo tengo! Ya bajo."]],
+    back:["¡Ya lo tengo! Perdona la vuelta, de verdad.","Menos mal que volvimos, sin esto no hago nada. Gracias.","Ya está. Qué cabeza la mía."]}};
+// Motivos de parada inesperada en ruta (además del mareo)
+const V35_MOT={
+  bano:{ic:"🚻",title:"Necesita un baño urgente",q:["Perdona… ¿podemos parar un momento? Necesito un baño urgente.","Oye, no aguanto más. ¿Paramos en algún bar para ir al baño?","Lo siento, pero tengo que ir al baño ya. ¿Puedes parar?"],
+    ok:"🛑 Parar en un bar",no:"✋ Que aguante un poco",
+    no_r:{paciente:"«Vale… aguanto como pueda.»",normal:"«Bueno… me aguanto.» Se revuelve en el asiento.",prisa:"«¡Ay! Pues corre, por favor.»",exigente:"«¿En serio? Qué poca empatía.»",simpatico:"«Jaja, vale, aguanto… pero no me hagas reír.»"}},
+  llamada:{ic:"📞",title:"Una llamada importante",q:["Perdona, me están llamando del trabajo y tengo que bajar a hablar. ¿Paras un momento?","Es una llamada importante y no puedo hablar aquí. ¿Me dejas bajar un minuto?","Me llama el médico con unos resultados. ¿Puedes parar? Prefiero hablar fuera."],
+    ok:"🛑 Parar para que hable",no:"✋ Que hable dentro, en voz baja",
+    no_r:{paciente:"«Vale, hablo bajito.»",normal:"«Bueno, la cojo aquí.» Habla casi en susurros.",prisa:"«Pues la cuelgo, qué remedio.»",exigente:"«Vaya… pues nada, la pierdo.»",simpatico:"«No pasa nada, le digo que le llamo luego.»"}},
+  olvido:{ic:"🔑",title:"Se ha dejado algo",q:["¡Ay, no! Me he dejado {obj} en {pl}. ¿Podemos volver?","Perdona, ¿damos la vuelta? Me he dejado {obj}.","Uy… no llevo {obj}. Sin eso no puedo ir. ¿Volvemos?"],
+    obj:["las llaves de casa","la cartera","el móvil del trabajo","el DNI","las gafas","el cargador del portátil","la carpeta con los papeles"],
+    ok:"🔄 Volver a por ello",no:"✋ Seguir el viaje",
+    no_r:{paciente:"«Vale… ya me apañaré.»",normal:"«Bueno, ya volveré luego.»",prisa:"«Pues ya está, llegaré sin ello.»",exigente:"«Genial. Ahora tengo un problema.»",simpatico:"«Tranqui, ya me lo traen luego.»"}}};
+const V35_MOT_OK={paciente:"«Muchas gracias, de verdad.»",normal:"«Gracias, eres un sol.»",prisa:"«Gracias, pero rápido, ¿eh?»",exigente:"«Bien. Es lo mínimo.»",simpatico:"«¡Gracias! Te debo un café.»"};
+// Mareo: qué le pasa al parar
+const V35_SICK_W=[["aire",45],["vomito",35],["bano",20]];
+
+// ---------- v35 datos (2): mal día, «¡corre más!», dos que ligan a la vez, mensajes después del viaje (todo SIMULADO) ----------
+const V35_SAD=[
+  ["Perdona si estoy callad{o}. Hoy me han despedido.","le han despedido"],
+  ["Lo siento, no tengo el día. Acabo de dejarlo con mi pareja.","lo ha dejado con su pareja"],
+  ["He suspendido el examen que llevaba un año preparando.","ha suspendido un examen importante"],
+  ["Vengo del veterinario. Mi perro está muy malito.","su perro está enfermo"],
+  ["He discutido con mi madre y me siento fatal.","ha discutido con su madre"],
+  ["Hoy todo me ha salido mal. Todo.","ha tenido un día horrible"],
+  ["Me han dicho que no al piso que quería. Era perfecto.","le han rechazado un piso"],
+  ["Echo de menos a mi familia. Hoy más que nunca.","echa de menos a su familia"]];
+const V35_SAD_OPT=[["consolar","🤗 Consolar","ok"],["escuchar","👂 Escuchar","mid"],["tranquilo","🤫 Dejarle tranquil{o}","no"]];
+const V35_SAD_ALBA={consolar:["Vaya, lo siento mucho. Seguro que mañana se ve de otra forma.","Ánimo, de verdad. Esto también pasará.","Qué rabia. Si te sirve de algo, yo te veo con fuerza."],
+  escuchar:["¿Quieres contármelo? Tenemos un rato.","Te escucho, tranquil{o}. Cuéntame lo que quieras.","Si te apetece hablar, aquí estoy."],
+  tranquilo:["Vale. Pongo música suave y te dejo tranquil{o}.","Tranquil{o}, no hace falta hablar. Tú descansa.","Te dejo a tu aire. Si necesitas algo, me dices."]};
+const V35_SAD_R={bien:{consolar:["Sonríe un poco: «Gracias… lo necesitaba».","Se le escapa una lágrima y una sonrisa: «Qué buena eres».","«Me has alegrado el día, de verdad»."],
+    escuchar:["Te lo cuenta todo y al final suspira: «Gracias por escucharme».","Habla un buen rato y se va soltando: «Ya me siento mejor».","«Perdona el rollo… pero me ha venido genial hablar»."],
+    tranquilo:["Asiente agradecid{o} y mira por la ventanilla, más tranquil{o}.","«Gracias por entenderlo». Se relaja en el asiento.","Cierra los ojos un rato. Al bajar te da las gracias con la mirada."]},
+  mal:{consolar:["«Ya… gracias». No le apetece mucho que le animen.","Fuerza una sonrisa: «Sí, sí…». Se nota que prefería silencio.","«No hace falta, de verdad». Se cierra un poco."],
+    escuchar:["«No me apetece hablar, perdona». Se queda callad{o}.","Contesta con monosílabos. No era el momento.","«Prefiero no darle más vueltas». Silencio incómodo."],
+    tranquilo:["Se queda callad{o}, pero se nota que quería hablar con alguien.","Suspira varias veces. Parece que necesitaba desahogarse.","«Vale…». Se le ve más triste que antes."]}};
+// «¡Corre más!»: multas reales por exceso de velocidad en vía urbana de 50 km/h (RDL 6/2015, anexo IV; DGT). El radar y la multa del juego son simulados.
+const V35_FINES=[[100,0,"51–70 km/h en una vía de 50",55],[300,2,"71–80 km/h en una vía de 50",30],[400,4,"81–90 km/h en una vía de 50",15]];
+const V35_RUSH=["¡Corre, por favor! Pierdo el tren. Sáltate algún límite, que no pasa nada.","¿No puedes ir más rápido? Pisa un poco, que llego tarde a una entrevista.","Venga, que no hay nadie. Acelera, que no me esperan.","Llego tardísimo al aeropuerto. ¡Pisa a fondo!","¡Rápido! Si me salto la reunión me matan. Sáltate ese límite."];
+const V35_RUSH_OPT=[["corre","🚀 Correr (saltarte límites)","no"],["agil","🙂 Ir ágil, sin saltarte límites","mid"],["no","✋ Negarte con educación","ok"]];
+const V35_RUSH_R={corre:["«¡Eso es! Así sí.» Se agarra al asiento y sonríe.","«¡Madre mía, qué rápido! Gracias.»"],
+  multa:["Ves el destello de un radar… «Uy. Lo siento, de verdad».","Un radar os pilla. «Perdona… ha sido culpa mía»."],
+  agil:{prisa:["«Bueno… algo es algo.» Mira el reloj sin parar.","«Vale, pero no te duermas.»"],otro:["«Perfecto, así vamos bien.»","«Gracias, sin locuras.»"]},
+  no:{prisa:["«¡Vaya tortuga! Así no llego.» Resopla.","«Pues si pierdo el tren, es culpa tuya.»"],exigente:["«Increíble. Pago por llegar a tiempo.»","«Lo pondré en la valoración.»"],otro:["«Vale, vale, tienes razón.»","«Mejor llegar tarde que no llegar.»"]}};
+// Dos que ligan a la vez (sugerente, nunca explícito)
+const V35_DUO_B=["Oye, que yo también estoy aquí, ¿eh?","Pues yo te lo iba a decir antes, pero me ha robado la frase.","No le hagas caso, que eso se lo dice a todas. Yo no.","Ya, ya… pero el que te ha mirado primero he sido yo.","Perdona, pero eso lo digo yo mejor: tienes una sonrisa preciosa.","Bueno, bueno, aquí hay competencia, por lo que veo.","¿Puedo votar yo también? Porque me quedo con la conductora.","Vale, pero yo te invito a dos cafés.","Que conste que yo lo pensaba desde que he subido.","Uy, qué rápid{o}. Yo soy más de ir despacio… conquistando."];
+const V35_DUO_OPT=n=>[["a",`😊 Seguirle el juego a ${n[0]}`,"ok"],["b",`😊 Seguirle el juego a ${n[1]}`,"ok"],["dos","😜 Bromear con los dos","mid"],["cortar","✋ Cortar a los dos","no"]];
+const V35_DUO_ALBA={a:["Pues mira, me quedo con lo que ha dicho {nm}.","Lo siento, pero {nm} ha llegado primero.","{nm}, esa me ha gustado."],
+  dos:["Calma, que hay sonrisas para todos.","Vaya dos. ¿Hacéis esto en todos los coches?","Os doy un empate y seguimos, ¿vale?"],
+  cortar:["Me encantáis, pero estoy trabajando.","Vamos a dejarlo en empate y en silencio, ¿eh?","Muy halagada, pero aquí solo conduzco."]};
+const V35_DUO_R={win:["{nm} sonríe triunfante: «¿Lo ves?»","{nm} se ríe: «Te lo dije».","{nm} hace un gesto de victoria."],
+  lose:["{nm} pone cara de pena: «Bueno, otra vez será».","{nm} se cruza de brazos, medio en broma: «Injusto».","{nm} resopla: «La próxima la gano yo»."],
+  dos:["Los dos se ríen a la vez.","«Empate técnico», dicen casi a la vez.","Se miran y se ríen. Buen ambiente."],
+  cortar:["Se callan los dos, un poco cortados.","«Vale, vale…». Cambian de tema enseguida.","Se ríen, algo avergonzados, y miran por la ventanilla."]};
+// Mensajes después del viaje
+const V35_POST={
+  gracias:{ic:"💌",title:"te escribe después del viaje",q:["¡Gracias por el viaje! Has sido muy amable.","Solo quería decirte que me has alegrado el día 😊","Llegué a tiempo gracias a ti. ¡Mil gracias!","Gracias por la charla. Ojalá me toques otra vez."],
+    opt:[["carino","😊 Contestar con cariño","ok"],["gracias","👍 «Gracias a ti»","mid"],["nada","🙈 No contestar","no"]],
+    r:{carino:["«¡Qué maja! Te he dejado una propina extra.»","«¡Eres un sol! Te dejo un detalle.»"],gracias:["«👍»","«¡Buen turno!»"],nada:["(No contestas.)"]}},
+  ligar:{ic:"💘",title:"te escribe un mensaje",q:["Oye… me quedé con ganas de seguir hablando contigo 😊","No dejo de pensar en tu sonrisa. ¿Te puedo invitar a un café?","Perdona el atrevimiento, pero me caíste genial. ¿Repetimos viaje?","¿Sabes que eres la conductora más simpática de la ciudad?"],
+    opt:[["seguir","😉 Seguirle el juego","ok"],["bromear","😜 Bromear","mid"],["cortar","✋ Cortar con educación","no"]],
+    r:{seguir:["«Me has alegrado la noche 😊 Nos vemos en otro viaje.»","«¡Bien! Te pediré más a menudo.»"],bromear:["«Jaja, vale, me lo merezco 😅»","«Qué graciosa. Me quedo con eso.»"],cortar:["«Perdona, no quería molestarte.»","«Vale, lo entiendo. ¡Buen turno!»"]}}};
+
+// ---------- v35 datos (3): más conversaciones y más formas de ligar (clientes y ALBA), sin repetir frases de antes ----------
+const V35_STY_NEW={
+ poeta:{ic:"🎭",n:"poeta",nf:"poeta",w:9,q:[
+  "Decía una canción que hay miradas que paran el tráfico. Ahora lo entiendo.",
+  "Si tuviera que escribirte un verso, empezaría por tus ojos.",
+  "Me he acordado de un poema de Bécquer. Lo de «poesía eres tú». Pues eso.",
+  "Hay viajes que parecen canciones. Este es de los lentos y bonitos.",
+  "Tu risa rima con todo, ¿lo sabías?",
+  "Si la ciudad fuera un libro, este coche sería mi capítulo favorito.",
+  "Perdona que me ponga poétic{o}, pero la luz de las farolas te queda de cine.",
+  "Ojalá los semáforos fueran como las comas: pausas para mirarte.",
+  "Te dedicaría una canción, pero canto fatal. Mejor te la pongo en la radio.",
+  "Dicen que el destino está en el GPS. Yo creo que hoy me ha traído hasta ti.",
+  "Eres de esas personas que inspiran. Hasta a quien no escribe nunca.",
+  "Si cierro los ojos, este viaje suena a bolero.",
+  "Me llevo una frase tuya para un poema. Pero no te digo cuál.",
+  "La noche estaba gris hasta que has sonreído.",
+  "No soy poeta, pero contigo me salen solas las palabras bonitas."],
+  r:{seguir:["Se emociona: «¿Te ha gustado? Pues aún me quedan más versos».","Sonríe y te recita dos líneas más, muy bajito.","«Lo sabía: tienes alma de musa». Está encantad{o}."],
+   bromear:["Se ríe: «Vale, vale, guardo el libro de poemas».","«Tienes razón, me he pasado de cursi». Se ríe con ganas.","«Lo mío es vocación, perdona». Sigue de buen humor."],
+   cortar:["«Perdona, me dejo llevar». Guarda silencio, algo cortad{o}.","Asiente: «Entendido. Ya solo miro el paisaje».","«Claro, claro. La poesía, para otro día»."]},
+  e:{seguir:[.13,2,.04],bromear:[.07,1,.02],cortar:[0,-3,0]}},
+ misterioso:{ic:"🕶️",n:"misterioso",nf:"misteriosa",w:9,q:[
+  "No suelo hablar con nadie en los viajes. Contigo voy a hacer una excepción.",
+  "Tengo un secreto. Quizá te lo cuente si me vuelves a tocar.",
+  "Me fijo en los detalles. Y tú tienes muchos que merecen la pena.",
+  "Hay gente que se olvida al bajar del coche. Tú no eres de esas.",
+  "No te voy a decir lo que pienso. Solo que es algo bonito.",
+  "¿Sabes leer miradas? Pues mira por el retrovisor.",
+  "Quizá nos volvamos a ver. Quizá no sea casualidad.",
+  "Me han hablado de ti. Bien, por cierto.",
+  "No digo mucho, pero cuando lo digo, va en serio: me gustas.",
+  "Tú conduces y yo me guardo lo que estoy pensando. Por ahora.",
+  "Hay preguntas que mejor hacer en un café. ¿No crees?",
+  "Me intrigas. Y eso no me pasa casi nunca."],
+  r:{seguir:["Sonríe de medio lado: «Sabía que lo entenderías».","Se quita las gafas y te mira: «Interesante…».","«Pues ya tenemos algo en común». Se le nota contento por dentro."],
+   bromear:["Se le escapa una risa: «Vale, me has desmontado el misterio».","«¿Tan obvio soy?». Se ríe y se relaja.","«Eso no me lo esperaba». Sonríe, por fin, de verdad."],
+   cortar:["Asiente en silencio: «Como quieras».","Vuelve a mirar por la ventanilla, tranquil{o}.","«Entendido». No insiste."]},
+  e:{seguir:[.11,2,.03],bromear:[.06,1,.02],cortar:[.01,-2,0]}}};
+// Líneas nuevas para los estilos que ya había
+const V35_STY_ADD={
+ timido:["Llevo tres semáforos intentando decirte algo… y ya no me quedan semáforos.","¿Puedo decirte que me caes bien? Ya está. Ya lo he dicho.","Perdona, es que me pongo a hablar contigo y se me olvida dónde iba.","Si me pongo roj{o} no es por ti… bueno, un poco sí.","He ensayado esto en casa y no sonaba tan raro: me gustas."],
+ descarado:["Voy a ser sincer{o}: me encantaría que te equivocaras de salida.","Si me pongo delante, ¿me dejas elegir la música y el destino?","Te lo digo sin rodeos: estás para llevarte a cenar.","Mira, yo no me corto: ¿me das tu número o te doy el mío?","Hoy me he levantado con suerte, y mira quién me ha tocado."],
+ romantico:["Me gustaría que este viaje no acabara nunca. O que acabara en un café contigo.","Hay personas que se cruzan una vez y ya no se olvidan.","Si fuera una película, ahora empezaría a llover y nos quedaríamos charlando.","Te miro y pienso en paseos largos por la playa. Qué cursi, ¿no?","¿Crees en las casualidades bonitas? Yo desde hoy, sí."],
+ torpe:["Te iba a decir algo bonito y me he liado con el cinturón.","Perdona, quería piropearte y casi te digo «buenos días» a las diez de la noche.","Uy, que te he llamado por otro nombre. ¡Qué desastre soy!","Tienes los ojos más… más… ¿cómo se dice? Bonitos. Eso.","Me he puesto tan nervios{o} que he saludado a la puerta."],
+ chulito:["Normalmente me piden el número a mí. Hoy te lo doy yo, que estoy generos{o}.","Tranquila, que esto es solo un viaje. Lo bueno viene después.","¿Sabes la suerte que tienes de llevarme hoy?","Yo con un guiño consigo lo que quiero. Mira.","No me lo digas: ya te has fijado en mí."],
+ gracioso:["¿Sabes qué tienen en común tú y la gasolina? Que me tenéis en marcha.","Si fueras una multa, te pagaría con pronto pago y sin quejarme.","Dime tu signo. No por nada, para ver si somos compatibles con el tráfico.","¿Me cobras por reírme? Porque contigo me sale carísimo.","Yo soy como el GPS: siempre acabo buscándote."],
+ galante:["Permítame decirle que hace años que no viajaba tan bien acompañad{o}.","Con todo respeto: tiene usted una elegancia que ya no se ve.","En mis tiempos, a una señorita así se le regalaban flores.","Me alegra el día una conversación con alguien tan agradable.","Si me permite, la invitaría a un chocolate con churros. Solo eso."]};
+const V35_ALBA_ADD={seguir:["Pues yo también me lo estoy pasando bien.","No te voy a decir que no… me ha gustado oírlo.","Eso se lo dices a todas, pero hoy te lo compro.","Uy, cuidado, que me lo voy a creer de verdad.","Vale, te doy un punto por la frase.","Me has pillado sonriendo, ¿eh?","Pues mira, me apunto lo del café. Ya veremos.","Así da gusto trabajar, la verdad.","Me lo guardo para un día malo.","Pues que sepas que el piropo me ha llegado."],
+ bromear:["Muy bien, pero eso no te da descuento en la tarifa.","Apunta esa frase, que la usas mucho, ¿eh?","Ten cuidado, que con esa labia te cobro el doble.","Sí, sí, y yo soy piloto de Fórmula 1.","Me encanta la seguridad que tienes. Casi tanta como el GPS.","Venga, otra frase así y te subo la tarifa.","Eso dímelo cuando lleguemos y no haya taxímetro.","¿Tú vienes con manual de instrucciones?","Que sepas que tengo el retrovisor para la carretera.","Te doy un siete. Por el esfuerzo."],
+ cortar:["Te lo agradezco, pero prefiero que sigamos como hasta ahora.","Muy amable, pero aquí soy solo tu conductora.","Me caes bien, pero no mezclo trabajo y ligues.","Vamos a dejarlo en una charla bonita, ¿vale?","Gracias, de verdad. Pero no, mejor no.","Prefiero no seguir por ahí. ¿Te parece si hablamos de otra cosa?"]};
+const V35_LIGL_ADD=["Oye, ¿tú siempre vas tan bien acompañad{o} o es que hoy me tocas a mí?","Con clientes así, el turno se me pasa volando.","¿Sabes que eres el primer cliente que me hace sonreír hoy?","Si sigues así de simpátic{o}, te voy a guardar en favoritos.","Me encanta tu risa. Ríete más, que me alegra el turno.","Vaya, qué bien te queda esa sonrisa.","¿Siempre eres así de encantador{a} o es por el viaje?","Me has caído tan bien que casi no te cobro. Casi.","Ojalá todos los viajes fueran tan agradables como este.","Si me vuelves a pedir, prometo poner tu canción favorita.","Te lo digo bajito: eres de mis clientes favoritos.","¿Te han dicho alguna vez que tienes una mirada muy bonita?","Con esta compañía me apetece coger el camino largo. Es broma… o no.","Me gusta tu estilo, ¿eh? Se nota que tienes gusto.","Pues mira, me alegro de que me haya tocado tu viaje."];
+const V35_INT_ADD=[["No sé qué tienes, pero me apetece contarte mi vida."],["Me encanta cómo te concentras al conducir."],["Si me sonríes otra vez, me olvido de bajarme."],["Estoy pensando en pedir otro viaje solo para volver a verte."],["Me estás poniendo difícil no invitarte a algo."],["¿Te digo una cosa? Eres mucho más simpática que mi última cita."],["Me has hecho reír más en diez minutos que mi ex en un año."],["Si el viaje durara una hora más, no me quejaría."],["Me gusta cómo hablas. Tienes un acento precioso."],["Te miro y se me olvida lo cansad{o} que estaba."]];
+const V35_CALLE_ADD=["Perdona, ¿ese coche lleva a alguien o puedo subir solo para charlar?","Oye, qué bonita sonrisa llevas hoy. Así da gusto pasar por aquí.","¿Eres conductora? Pues hoy me apetece pedir un viaje largo.","Tenía que decírtelo: alegras la calle entera.","Disculpa, ¿me das indicaciones? Al corazón de alguien como tú, digo."];
+const V35_TOP_ADD=[["las series de misterio",5,"¿Has visto alguna serie de misterio buena? Yo me he enganchado a una y no duermo."],["las plantas de casa",4,"Tengo la casa llena de plantas. Les hablo y todo, no me juzgues."],["los gimnasios",4,"Pago el gimnasio todos los meses y voy una vez. Soy su mejor cliente."],["la paella",5,"¿La paella lleva chorizo o no? Es la pregunta que rompe familias."],["el café",5,"Yo sin café por la mañana no soy persona. ¿Tú cómo lo tomas?"],["las bodas",4,"Este año tengo cinco bodas. Me voy a arruinar con los regalos."],["los mercadillos",3,"Los domingos me encanta ir al mercadillo. Siempre vuelvo con algo raro."],["aprender idiomas",4,"Estoy aprendiendo inglés con una app. Llevo cien días y aún no sé pedir un café."],["las mudanzas",4,"Me mudo la semana que viene. Tengo cajas hasta en el baño."],["los videojuegos",4,"Anoche estuve jugando hasta las tres. Ya no tengo edad, ¿eh?"],["el teletrabajo",5,"Teletrabajo tres días. Lo malo es que ya hablo más con el gato que con personas."],["los vecinos",5,"Mi vecino de arriba toca la batería. Los domingos. A las nueve."],["las vacaciones de verano",5,"Ya estoy pensando en las vacaciones de verano. ¿Tú playa o montaña?"],["cocinar",4,"Me he apuntado a un curso de cocina. Ayer hice croquetas y parecían piedras."],["los conciertos pequeños",3,"Me encantan los conciertos en bares pequeños. Se escucha todo mucho mejor."],["el fútbol del domingo",5,"¿Viste el partido del domingo? Yo todavía no me he recuperado."],["las abuelas",4,"Mi abuela tiene noventa años y hace más vida social que yo."],["los perros",5,"Me he traído un perro de la protectora. Es lo mejor que he hecho."],["la lotería",3,"Siempre juego al mismo número. Algún día tocará, ¿no?"],["las bicis eléctricas",3,"Me he comprado una bici eléctrica. Ahora subo las cuestas sonriendo."]];
+const V35_CONVG_ADD=["Por cierto, ¿tú qué piensas de {t}? Que yo tengo opiniones fuertes.","El otro día salió el tema de {t} en la cena y acabó fatal.","Ya sé que es raro, pero me encanta hablar de {t}.","Tú que ves a tanta gente, ¿qué dicen de {t}?","Te cambio de tema: ¿qué tal llevas lo de {t}?","Me paso el día pensando en {t}. Es un poco obsesión.","Hablando de todo un poco: {t}. ¿Qué te parece?","Mi grupo de amigos está dividido con {t}. ¿Tú de qué lado estás?"];
+
+// ---------- v35 lógica ----------
+const V35_DEF={parada:true,motivos:true,frases:true,maldia:true,corre:true,duo:true,despues:true};
+const V35_LBL={parada:"🤢 Parada de urgencia por mareo con cronómetro real (1:1): el cliente sale del coche y la parada se cobra como espera",
+  motivos:"🛑 Más paradas inesperadas: baño urgente, llamada importante o algo olvidado (tú decides si paras)",
+  frases:"💬 Más conversaciones y más formas de ligar (dos estilos nuevos: poeta y misterioso)",
+  maldia:"😔 Clientes con un mal día: consolar, escuchar o dejarle tranquilo",
+  corre:"🚀 «¡Corre más!»: si te saltas los límites, riesgo de multa (simulada, importes DGT)",
+  duo:"💞 Dos pasajeros que ligan contigo a la vez (sugerente, nunca explícito)",
+  despues:"💌 Mensajes de clientes después del viaje: gracias, objeto olvidado o un intento de ligar"};
+const V35off=()=>!!(window.NO_V35||window.NO_V27||window.NO_V26);
+function v35S(){if(!S.settings.v35)S.settings.v35={};const s=S.settings.v35;for(const k in V35_DEF)if(s[k]==null)s[k]=V35_DEF[k];return s;}
+const V35on=k=>!V35off()&&v35S()[k]!==false;
+const v35R=()=>window.V35R||{};
+const v35rn=a=>a[Math.floor(Math.random()*a.length)];
+const v35spm=()=>window.V35_SPM!=null?+window.V35_SPM:60;   // 60 s reales por minuto: tiempo real 1:1 (no usa la espera acelerada)
+function v35T(){if(!trip)return null;if(!trip.v35)trip.v35={init:0,stops:[],did:{}};return trip.v35;}
+function v35G(){if(!S.v35||typeof S.v35!=="object")S.v35={};const G=S.v35;if(!Array.isArray(G.fines))G.fines=[];if(!G.n||typeof G.n!=="object")G.n={};return G;}
+function v35Log(ic,t){try{if(trip&&trip.ev){evLog(ic,t);return;}}catch(e){}try{v27Log(ic,t);}catch(e){try{mlog(ic,t);}catch(_){}}}
+const v35say=(t,snd)=>{try{say("v35",t,{after:snd||undefined,tag:"v35"});}catch(e){}};
+const v35temp=p=>{try{return tempOf(p);}catch(e){return "normal";}};
+const v35G_=(s,p,nm)=>{try{return v33G(s,p,nm);}catch(e){return String(s||"");}};
+
+// ---------- Más frases y formas de ligar: se añaden a las listas de la v33 sin repetir ----------
+const V35_DATA=(()=>{let n=0;const add=(arr,L)=>{if(!Array.isArray(arr))return;const seen=new Set(arr.map(x=>Array.isArray(x)?x[0]:x));for(const x of L){const k=Array.isArray(x)?x[0]:x;if(!seen.has(k)){arr.push(x);seen.add(k);n++;}}};
+  if(V35off()||!v35S().frases)return {n:0,sty:0};
+  try{for(const k in V35_STY_NEW)if(!V33_STY[k]){V33_STY[k]=V35_STY_NEW[k];const s=V35_STY_NEW[k];n+=s.q.length;for(const a in s.r)n+=s.r[a].length;}
+    for(const k in V35_STY_ADD)if(V33_STY[k])add(V33_STY[k].q,V35_STY_ADD[k]);
+    for(const a in V35_ALBA_ADD)add(V33_ALBA_R[a],V35_ALBA_ADD[a]);
+    add(V33_LIGL,V35_LIGL_ADD);add(V33_INT,V35_INT_ADD);add(V33_CALLE_LIG,V35_CALLE_ADD);add(V33_CONVG,V35_CONVG_ADD);
+    for(const t of V35_TOP_ADD)if(!V33_TOP.some(x=>x[0]===t[0])){V33_TOP.push(t);V33_TOPQ.set(t[0],t[2]);if(!TOPICS.some(x=>x[0]===t[0]))TOPICS.push([t[0],t[1]]);n++;}}catch(e){console.error(e);}
+  return {n,sty:Object.keys(V35_STY_NEW).length};})();
+{const _s=v33Sty;v33Sty=function(p){const st=_s.apply(this,arguments);try{if(p&&V35_STY_NEW[st]&&!V35on("frases")){delete p.v33sty;return "gracioso";}}catch(e){}return st;};}
+
+// ---------- FIX: parada con cronómetro real, cliente fuera del coche, se cobra como espera ----------
+function v35WaitAmt(min,r){r=r||(trip&&trip.r);if(!r||r.svc!=="urbano")return 0;const E=evS();return r2(Math.max(0,(+min||0)-E.waitFree)*E.waitFee);}
+function v35Pos(){try{const r=trip.r,g=(r.route&&r.route.trip)||[r.pickup,r.dest],used=(typeof driveMin==="function"&&trip.pickedAt)?driveMin(trip,trip.pickedAt,Date.now()):0;
+  return pointAlong(g,Math.max(.05,Math.min(.95,used/Math.max(1,r.min||10))));}catch(e){return S.driver;}}
+// Bar cercano: lugar real de OpenStreetMap ya cargado; si no hay, se marca «simulado»
+function v35Bar(){try{const pos=v35Pos(),L=poolNear(pos,.6).filter(p=>p&&p.name&&/bar|cafeter|caf[eé]|restaurante|pub|taberna|cervecer/i.test((p.cat||"")+" "+(p.tag||"")));
+  if(L.length){L.sort((a,b)=>hav(pos,[a.lat,a.lon])-hav(pos,[b.lat,b.lon]));const p=L[0];return {name:p.name,real:true,txt:`el bar «${p.name}»`,src:p.src||"OpenStreetMap"};}}catch(e){}
+  return {name:"un bar cercano",real:false,txt:"un bar cercano (simulado)"};}
+function v35StopMin(kind){const F=v35R(),S_=V35_STOP[kind],p=(trip.r.per)||{};if(F.stopMin!=null)return +F.stopMin;let m=rnd(S_.min[0],S_.min[1]);
+  if((+p.edad||40)>=65)m*=1.15;if(trip.r.drunk&&(kind==="vomito"||kind==="aire"))m*=1.15;if(v35temp(p)==="prisa")m*=.85;return Math.max(S_.min[0]*.8,Math.min(S_.min[1]*1.15,r2(m)));}
+function v35StopStart(kind,why,extra){const r=trip.r,nm=pnom(r),p=r.per||{},S_=V35_STOP[kind],T=v35T(),x=extra||{};
+  const pl=kind==="bano"?v35Bar():kind==="olvido"?{name:plOf(r,"pu").name,real:true,txt:plOf(r,"pu").name}:null;
+  const min=v35StopMin(kind),intro=v35G_(v35rn(S_.intro).replace("{pl}",pl?pl.txt:"").replace("{obj}",x.obj||"lo que se ha dejado"),p,nm);
+  const msgs=S_.m.map(m=>({at:r2(m[0]*min),t:v35G_(m[1],p,nm)}));
+  v27Wait({k:"v35stop",ic:S_.ic,title:`${nm} ${S_.n}`,quote:intro,min,spm:v35spm(),
+    sub:`${why?esc(why)+" · ":""}Cliente fuera del coche. ${r.svc==="urbano"?`La parada se cobra como espera (${evS().waitFree} min gratis, luego ${eur(evS().waitFee)}/min).`:"BlaBlaCar: sin tarifa de espera."}${kind==="olvido"?" Vuelta al punto de recogida incluida (trayecto simulado).":""}`,
+    data:{kind,why:why||"",pl:pl||null,msgs,shown:0,obj:x.obj||null}});
+  T.stopOn={kind,at:Date.now()};v35Log(S_.ic,`Parada: ${nm} ${S_.n}${pl?" ("+pl.txt+")":""} · cronómetro real`);v35say(`Paras. ${nm} ${S_.n}.`);S.trip=trip;save();}
+function v35FeeHTML(w){const r=trip&&trip.r,min=v32WaitMin(w),E=evS(),fee=v35WaitAmt(min,r);
+  return `<div class="sub" id="v35Fee">${r&&r.svc!=="urbano"?"BlaBlaCar: sin tarifa de espera":fee?`💸 Espera cobrada: <b>${eur(fee)}</b> · ${E.waitFree} min gratis, luego ${eur(E.waitFee)}/min`:`Dentro de los ${E.waitFree} min gratis · luego ${eur(E.waitFee)}/min`} <span class="simtag">simulado</span></div>`;}
+function v35MsgHTML(w){const min=v32WaitMin(w),who=esc(pnom(trip.r));return `<div id="v35Msgs">${(w.data.msgs||[]).filter(m=>min>=m.at).map(m=>`<div class="evq">“${esc(m.t)}”<span class="evwho"> — ${who}</span></div>`).join("")}</div>`;}
+{const _h=v27WHTML;v27WHTML=function(){let h=_h.apply(this,arguments);try{const w=trip&&trip.v27&&trip.v27.w;if(!w||w.done||w.k!=="v35stop")return h;h=h.replace(/<\/div>$/,v35MsgHTML(w)+v35FeeHTML(w)+"</div>");}catch(e){}return h;};}
+{const _t=v27WTick;v27WTick=function(){const v=_t.apply(this,arguments);try{const w=trip&&trip.v27&&trip.v27.w;if(!w||w.done||w.k!=="v35stop"||!w.t0)return v;const min=v32WaitMin(w),d=w.data,L=d.msgs||[];
+    let k=0;while(k<L.length&&min>=L[k].at)k++;if(k>d.shown){const m=L[k-1];d.shown=k;S.trip=trip;save();toast(`💬 ${pnom(trip.r)}: «${m.t}»`);v35say(`${pnom(trip.r)}: ${m.t}`);try{playSound("v27llamada");}catch(e){}
+      const box=$("v35Msgs");if(box){const n=document.createElement("div");n.innerHTML=v35MsgHTML(w);box.innerHTML=n.firstChild.innerHTML;}}
+    const f=$("v35Fee");if(f){const n=document.createElement("div");n.innerHTML=v35FeeHTML(w);if(f.innerHTML!==n.firstChild.innerHTML)f.innerHTML=n.firstChild.innerHTML;}}catch(e){}return v;};}
+V27DONE.v35stop=w=>{const r=trip.r,nm=pnom(r),p=r.per||{},d=w.data||{},S_=V35_STOP[d.kind]||V35_STOP.aire,min=w.real,T=v35T();
+  const fee=v35WaitAmt(min,r);if(fee){r.evAdd=r2((r.evAdd||0)+fee);trip.ev.money=trip.ev.money||{wait:0,fee:0,tip:0};trip.ev.money.wait=r2((trip.ev.money.wait||0)+fee);try{refare(r);}catch(e){}}
+  (trip.v27.waits=trip.v27.waits||[]).push({k:"v35stop",min});T.stops.push({k:d.kind,min:r2(min),fee,pl:d.pl?d.pl.name:null,real:d.pl?!!d.pl.real:null});T.stopOn=null;
+  const back=v35G_(v35rn(S_.back),p,nm);
+  v35Log("✅",`${nm} vuelve al coche tras ${fmtWait(min)} min parad${"os"} · ${r.svc!=="urbano"?"sin tarifa de espera (BlaBlaCar)":fee?"espera cobrada "+eur(fee)+" (simulado)":"dentro del tiempo gratis"}`);
+  v27alert("v27vuelve",`✅ ${nm} vuelve al coche`,`«${back}»`,"✅",`${nm} vuelve al coche: ${back}`);toast(`✅ ${nm} vuelve al coche: «${back}»${fee?" · espera "+eur(fee):""}`);
+  S.trip=trip;save();};
+// La parada urgente por mareo (v26Sick) ya no se resuelve al instante
+{const _ak=v26Ask;v26Ask=function(q){try{if(q&&q.k==="sick"&&V35on("parada")&&trip&&trip.r){const old=q.on,r=trip.r,key=mainKey(r),nm=pnom(r);
+    q.body=String(q.body||"").replace(/<div class="sub">([^<]*)<\/div>/,`<div class="sub">$1 Si paras, empieza una parada con cronómetro real y se cobra como espera.</div>`);
+    q.on=a=>{if(a!=="ok")return old&&old(a);const T=v26T();T.sick="parada";v26Eff(key,.12,"paró enseguida cuando me mareé, muy amable");
+      const F=v35R(),kind=F.sick&&V35_STOP[F.sick]?F.sick:wpick(r.drunk?[["aire",35],["vomito",50],["bano",15]]:V35_SICK_W);
+      v26Log("🛑",`Parada urgente: ${nm} se marea y sale del coche`,"sick");const go=()=>{if(!trip||trip.r!==r)return;if(animating||v27Busy())return void setTimeout(go,400);v35StopStart(kind,"Mareo");};go();};}}catch(e){console.error(e);}
+  return _ak.apply(this,arguments);};}
+
+// ---------- Más motivos de parada inesperada ----------
+function v35MotAsk(kind){const r=trip.r,p=r.per||{},nm=pnom(r),M=V35_MOT[kind],T=v35T(),obj=kind==="olvido"?v35rn(M.obj):null,pu=plOf(r,"pu").name;
+  const q=v35G_(v35rn(M.q).replace("{obj}",obj||"").replace("{pl}",pu),p,nm);T.did.mot=kind;
+  v27Ask({k:"v35mot",ic:M.ic,title:`${nm}: ${M.title.toLowerCase()}`,body:`<div class="v26q">«${esc(q)}»</div><div class="sub">${M.ic} Si paras, el cliente baja y empieza un cronómetro real (se cobra como espera). ${esc(tempName(p))}. <span class="simtag">simulado</span></div>`,
+    opts:[["parar",M.ok,"ok"],["no",M.no,"no"]],snd:"v27llamada",voz:`${nm} te pide parar: ${q}`,
+    on:a=>{const T=v35T(),t=v35temp(p),key=v27Key(r);if(a==="parar"){v26Eff(key,t==="exigente"?.06:.1,{bano:"paró para que fuera al baño, muy comprensiva",llamada:"me dejó bajar a atender una llamada importante",olvido:"volvió a por lo que me había dejado, un detalle"}[kind]);
+        toast(`${M.ic} ${nm}: ${V35_MOT_OK[t]||V35_MOT_OK.normal}`);const go=()=>{if(!trip||trip.r!==r)return;if(animating||v27Busy())return void setTimeout(go,400);v35StopStart(kind,M.title,{obj});};go();}
+      else{const W={paciente:-.03,normal:-.08,prisa:kind==="olvido"?-.02:-.1,exigente:-.18,simpatico:-.03}[t];const re=M.no_r[t]||M.no_r.normal;v26Eff(key,W,{bano:"no paró aunque necesitaba un baño",llamada:"no me dejó bajar a atender una llamada",olvido:"no quiso volver a por lo que me había olvidado"}[kind]);
+        v35Log(M.ic,`${nm}: ${M.title.toLowerCase()} — no paras. ${re}`);toast(`${M.ic} ${nm}: ${re}`);v35say(`${nm}: ${re}`);}
+      S.trip=trip;save();}});}
+
+// ---------- (1) Cliente con un mal día ----------
+function v35SadBest(p){const F=v35R();if(F.sadBest)return F.sadBest;const cv=p.conv||"poco",t=v35temp(p);if(cv==="callado"||t==="exigente")return "tranquilo";if(cv==="hablador"||cv==="muy"||cv==="pesado")return "escuchar";if(t==="simpatico"||t==="paciente")return "consolar";return cv==="poco"?"tranquilo":"consolar";}
+function v35SadAsk(){const r=trip.r,p=r.per||{},nm=pnom(r),T=v35T(),s=v35rn(V35_SAD),q=v35G_(s[0],p,nm);T.did.sad=1;T.sad={why:s[1]};
+  v27Ask({k:"v35sad",ic:"😔",title:`${nm} tiene un mal día`,body:`<div class="v26q">«${esc(q)}»</div><div class="sub">😔 Viene triste: ${esc(s[1])}. ¿Cómo lo llevas? Cada persona necesita una cosa. <span class="simtag">simulado</span></div>`,
+    opts:V35_SAD_OPT.map(o=>[o[0],v35G_(o[1],p,nm),o[2]]),snd:"v27llamada",voz:`${nm} tiene un mal día: ${q}`,on:a=>v35SadAns(a)});}
+function v35SadAns(a){const r=trip.r,p=r.per||{},nm=pnom(r),T=v35T(),best=v35SadBest(p),ign=a==="ign";if(ign)a="tranquilo";const ok=!ign&&a===best;
+  const al=v35G_(v35rn(V35_SAD_ALBA[a]),p,nm),re=v35G_(v35rn(V35_SAD_R[ok?"bien":"mal"][a]),p,nm),t=v35temp(p);
+  const w=ok?(t==="simpatico"||t==="paciente"?.18:.14):(ign?-.06:t==="exigente"?-.1:-.05);
+  v26Eff(v27Key(r),w,ok?{consolar:"me animó muchísimo en un día horrible",escuchar:"me escuchó cuando más lo necesitaba",tranquilo:"respetó que no quería hablar, se lo agradezco"}[a]:"",ok?.06:0);
+  T.sad.a=a;T.sad.ok=ok;v35Log("😔",`${nm} tenía un mal día (${T.sad.why}) · ${drvN()}: «${al}» · ${re}`);toast(`😔 ${re.length>110?re.slice(0,108)+"…":re}`);v35say(`${ign?"":drvVoz()+": "+al+". "}${re}`);S.trip=trip;save();if(!animating)showTrip(false);}
+
+// ---------- (2) «¡Corre más!» (multa simulada con importes reales de la DGT) ----------
+function v35RushAsk(){const r=trip.r,p=r.per||{},nm=pnom(r),T=v35T(),q=v35rn(V35_RUSH);T.did.rush=1;
+  v27Ask({k:"v35rush",ic:"🚀",title:`${nm} te pide correr más`,body:`<div class="v26q">«${esc(q)}»</div><div class="sub">🚀 Si te saltas los límites, puede saltar un radar: multa de 100 a 400 € y puntos (importes DGT, RDL 6/2015; el radar es simulado). ${esc(tempName(p))}. <span class="simtag">simulado</span></div>`,
+    opts:V35_RUSH_OPT,snd:"warn",voz:`${nm} te pide que corras más y te saltes los límites.`,on:a=>v35RushAns(a)});}
+function v35RushAns(a){const r=trip.r,p=r.per||{},nm=pnom(r),T=v35T(),t=v35temp(p),key=v27Key(r),F=v35R();if(a==="ign")a="no";let re,w;
+  if(a==="corre"){const fined=F.fine!=null?!!F.fine:Math.random()<.35;
+    if(fined){const f=F.fineK!=null?V35_FINES[F.fineK]:wpick(V35_FINES.map(x=>[x,x[3]])),paid=r2(f[0]/2);re=v35rn(V35_RUSH_R.multa);w=t==="prisa"?.02:-.08;
+      T.fine={amt:f[0],paid,pts:f[1],why:f[2]};const G=v35G();G.fines.push({amt:f[0],paid,pts:f[1],why:f[2],at:Date.now(),nm});if(G.fines.length>100)G.fines.shift();
+      S.stats.net=r2((S.stats.net||0)-paid);S.stats.v35fines=r2((S.stats.v35fines||0)+paid);try{renderStats();}catch(e){}
+      v35Log("📸",`Radar (simulado): ${f[2]} · multa ${eur(f[0])} (pronto pago 50 %: ${eur(paid)})${f[1]?" y "+f[1]+" puntos en la vida real":""}`);
+      v27alert("warn","📸 Multa por exceso de velocidad (simulada)",`${f[2]} · ${eur(f[0])}, pagas ${eur(paid)} con pronto pago`,"📸",`Te ha pillado un radar. Multa de ${f[0]} euros; con pronto pago, ${eurSay(paid)}.`);}
+    else{re=v35rn(V35_RUSH_R.corre);w=t==="prisa"||t==="exigente"?.14:.04;v35Log("🚀","Corres y te saltas los límites: esta vez no hay radar (simulado)");}}
+  else if(a==="agil"){re=v35rn(V35_RUSH_R.agil[t==="prisa"?"prisa":"otro"]);w=t==="prisa"?-.03:.04;}
+  else{re=v35rn(V35_RUSH_R.no[t==="prisa"?"prisa":t==="exigente"?"exigente":"otro"]);w=t==="prisa"?-.15:t==="exigente"?-.2:.03;}
+  v26Eff(key,w,a==="corre"&&!T.fine?"llegamos volando, justo lo que necesitaba":a==="no"&&w<0?"no quiso darse prisa aunque se lo pedí":a==="no"?"conduce con mucha prudencia":"");
+  T.rush={a};toast(`🚀 ${nm}: ${re}`);v35say(`${nm}: ${re}`);v35Log("🚀",`${nm} pide correr · ${{corre:"corres",agil:"vas ágil sin saltarte límites",no:"te niegas"}[a]} · ${re}`);S.trip=trip;save();if(!animating)showTrip(false);}
+
+// ---------- (3) Dos que ligan a la vez ----------
+function v35DuoPair(){const A=v28Adults();if(A.length<2||v28Kids())return null;const F=v35R();let a=A.find(x=>x.p.seat==="copiloto")||A[0];let b=A.find(x=>x!==a&&x.P.key!==a.P.key)||A.find(x=>x!==a);return b?[a,b]:null;}
+function v35DuoAsk(){const pr=v35DuoPair();if(!pr)return;const T=v35T();T.did.duo=1;const [A,B]=pr,na=v28nm(A.p),nb=v28nm(B.p);
+  let st="gracioso";try{st=v33Sty(A.p);}catch(e){}const la=v35G_(v33Pick("sty_"+st,V33_STY[st].q),A.p,na),lb=v35G_(v33Pick("v35duo",V35_DUO_B),B.p,nb);T.duo={na,nb};
+  v27Ask({k:"v35duo",ic:"💞",title:`${na} y ${nb} ligan contigo a la vez`,body:`<div class="v26q">${esc(na)}: «${esc(la)}»</div><div class="v26q">${esc(nb)}: «${esc(lb)}»</div><div class="sub">💞 Compiten por tu atención. Tú decides cómo llevarlo (nada explícito). <span class="simtag">simulado</span></div>`,
+    opts:V35_DUO_OPT([na,nb]),snd:"v33lig",voz:`${na} y ${nb} intentan ligar contigo a la vez.`,trip:true,on:a=>v35DuoAns(a,A,B)});}
+function v35DuoAns(a,A,B){const T=v35T(),na=v28nm(A.p),nb=v28nm(B.p),R=V35_DUO_R;if(a==="ign")a="cortar";let al,re,why;
+  if(a==="a"||a==="b"){const W=a==="a"?A:B,L=a==="a"?B:A,nw=v28nm(W.p),nl=v28nm(L.p);al=v35G_(v35rn(V35_DUO_ALBA.a).replace(/\{nm\}/g,nw),W.p,nw);
+    re=v35rn(R.win).replace(/\{nm\}/g,nw)+" "+v35rn(R.lose).replace(/\{nm\}/g,nl);v26Eff(W.P.key,.12,"me siguió el juego, muy simpática 😉");v26Eff(L.P.key,L.P.key===W.P.key?-.03:-.08,"le hizo más caso a otra persona");try{v28IntAdd(2,"le sigues el juego a "+nw);}catch(e){}why=`sigues el juego a ${nw}`;}
+  else if(a==="dos"){al=v35rn(V35_DUO_ALBA.dos);re=v35rn(R.dos);v26Eff(A.P.key,.06,"tiene mucho sentido del humor");if(B.P.key!==A.P.key)v26Eff(B.P.key,.06,"tiene mucho sentido del humor");try{v28IntAdd(1,"bromeas con los dos");}catch(e){}why="bromeas con los dos";}
+  else{al=v35rn(V35_DUO_ALBA.cortar);re=v35rn(R.cortar);const w=x=>x.p.rx==="molesta"?-.04:.03;v26Eff(A.P.key,w(A),w(A)>0?"muy profesional, supo poner límites":"");if(B.P.key!==A.P.key)v26Eff(B.P.key,w(B),w(B)>0?"muy profesional":"");try{v28IntAdd(-3,"cortas a los dos");}catch(e){}why="cortas a los dos";}
+  T.duo.a=a;v35Log("💞",`${na} y ${nb} ligan a la vez · ${why} · ${drvN()}: «${al}» · ${re}`);toast(`💞 ${re}`);v35say(`${drvVoz()}: ${al}. ${re}`);S.trip=trip;save();if(!animating)showTrip(false);}
+
+// ---------- (4) Mensajes después del viaje ----------
+function v35PostPlan(r,e,T0){if(!V35on("despues")||!r||!e||e.status!=="ok"||r.svc==="paquete")return;const F=v35R(),p=r.per||{},adult=(+p.edad||30)>=18;
+  let k=F.post;if(k===0)return;if(!k){if(Math.random()>=.22)return;const lig=adult&&(p.flirt||(T0&&T0.v33&&T0.v33.ligN)||(T0&&T0.v28&&(T0.v28.intMax||T0.v28.int||0)>=4));
+    k=wpick([["gracias",(e.rate||0)>=4?50:15],["ligar",lig?35:0],["objeto",V26on("lost")?20:0]]);}
+  const nm=pnom(r)||"El pasajero",uid=e.uid,d=F.postAt!=null?F.postAt*1000:rnd(25,90)*1000;
+  if(k==="objeto"){const lp=window.LOST_P,ld=window.LOST_DELAY;window.LOST_P=1;window.LOST_DELAY=d/1000;try{v26AfterTrip(r);}finally{window.LOST_P=lp;window.LOST_DELAY=ld;if(lp===undefined)delete window.LOST_P;if(ld===undefined)delete window.LOST_DELAY;}return;}
+  setTimeout(()=>{try{v35PostAsk(k,nm,p,uid);}catch(err){console.error(err);}},d);}
+function v35PostAsk(k,nm,p,uid){const P=V35_POST[k];if(!P)return;const q=v35G_(v35rn(P.q),p,nm);
+  v26Ask({k:"v35post",trip:false,vcat:"v35",ic:P.ic,title:`${nm} ${P.title}`,body:`<div class="v26q">«${esc(q)}»</div><div class="sub">${P.ic} Mensaje después del viaje. Puedes contestar o no. <span class="simtag">simulado</span></div>`,
+    opts:P.opt,snd:"v27llamada",voz:`Mensaje de ${nm}: ${q}`,timeout:120e3,on:a=>v35PostAns(k,a,nm,p,uid)});}
+function v35PostAns(k,a,nm,p,uid){const P=V35_POST[k];if(a==="ign")a=k==="gracias"?"nada":"cortar";const re=v35G_(v35rn(P.r[a]||["(Sin respuesta.)"]),p,nm),x=S.history.find(h=>h.uid===uid);let pay=0;
+  if(k==="gracias"&&a==="carino"){pay=window.V35_TIP!=null?+window.V35_TIP:Math.round(rnd(1,4));if(x){x.gross=r2((x.gross||0)+pay);x.net=r2((x.net||0)+pay);}S.stats.earn+=pay;S.stats.net+=pay;S.stats.tips=(S.stats.tips||0)+pay;}
+  if(x)x.v35post={k,a,pay};const G=v35G();G.n[k]=(G.n[k]||0)+1;save();try{HS.upd(uid,v=>{if(x){v.gross=x.gross;v.net=x.net;v.v35post=x.v35post;}}).catch(()=>{});}catch(e){}
+  if(k==="ligar"&&a==="seguir"){try{if(typeof regGet==="function"&&p&&p.rid){const g=regGet(p.rid);if(g){g.v35lig=(g.v35lig||0)+1;save();}}}catch(e){}}
+  mlog(P.ic,`Mensaje de ${nm} después del viaje · ${re}${pay?" · propina extra +"+eur(pay)+" (simulado)":""}`);toast(`${P.ic} ${nm}: ${re}${pay?" · +"+eur(pay):""}`);v35say(`${nm}: ${re}`);setTimeout(()=>{try{renderStats();}catch(e){}},0);}
+
+// ---------- Resumen del viaje y ganancias ----------
+let v35SumNote=null;
+{const _ft=finishTrip;finishTrip=function(){const T0=trip,r=T0&&T0.r,u0=S.history[0]&&S.history[0].uid;const v=_ft.apply(this,arguments);
+  try{const e=S.history[0];if(T0&&e&&e.uid!==u0&&!V35off()){const X=T0.v35||null;
+    if(X&&(X.stops.length||X.fine)){e.v35={stops:X.stops,fine:X.fine||null};if(X.fine&&e.net!=null)e.net=r2(e.net-X.fine.paid);v35SumNote={stops:X.stops,fine:X.fine||null,svc:r.svc};}
+    v35PostPlan(r,e,T0);}}catch(err){console.error(err);}return v;};}
+{const _s=showSummary;showSummary=function(o){const v=_s.apply(this,arguments);try{const n=v35SumNote;v35SumNote=null;const box=$("tSum");if(n&&box&&!V35off()){let h="";
+    for(const s of n.stops){const S_=V35_STOP[s.k]||V35_STOP.aire;h+=`<div class="row v35row"><span>${S_.ic} Parada: ${esc(S_.n)}${s.pl?" · "+esc(s.pl)+(s.real?"":" (simulado)"):""} · ${fmtWait(s.min)} min</span><span>${n.svc!=="urbano"?"sin tarifa":s.fee?`<b style="color:var(--acc)">+${eur(s.fee)}</b>`:"gratis"}</span></div>`;}
+    if(n.fine)h+=`<div class="row v35row"><span>📸 Multa por exceso de velocidad (${esc(n.fine.why)}) <span class="simtag">simulado</span></span><span style="color:var(--bad)">−${eur(n.fine.paid)}</span></div>`;
+    const acts=box.querySelector(".acts");if(h&&acts)acts.insertAdjacentHTML("beforebegin",h);}}catch(e){console.error(e);}return v;};}
+
+// ---------- Pulso v35 (cada segundo) ----------
+function v35Plan(T){const r=trip.r,F=v35R(),now=Date.now(),at=(k,a,b)=>now+(F[k]!=null?F[k]*1000:rnd(a,b)*1000),p=r.per||{},t=v35temp(p),adult=(+p.edad||30)>=18;T.p2=now;
+  const chance=(f,pr)=>f===0?false:!!f||Math.random()<pr;
+  if(V35on("motivos")&&chance(F.mot,.06)){T.mot=F.mot&&F.mot!==true?F.mot:wpick([["bano",40],["llamada",35],["olvido",25]]);T.motAt=at("motAt",40,160);}
+  if(adult&&V35on("maldia")&&chance(F.sad,.07)){T.sadAt=at("sadAt",20,90);}
+  const hub=(r.pu&&r.pu.hub)||(r.de&&r.de.hub);if(V35on("corre")&&r.svc==="urbano"&&chance(F.rush,t==="prisa"?.25:hub?.08:.03))T.rushAt=at("rushAt",25,100);
+  if(V35on("duo")){let n=0;try{n=v28Adults().length;}catch(e){}if(n>=2&&chance(F.duo,r.svc==="compartido"?.35:.08))T.duoAt=at("duoAt",40,140);}}
+function v35Tick(){if(V35off()||!trip||!trip.r||trip.r.svc==="paquete"||trip.phase!==2)return;const T=v35T(),now=Date.now();
+  if(!T.p2){v35Plan(T);S.trip=trip;save();return;}
+  if(animating||v27Busy()||(trip.ev&&trip.ev.cur)||(trip.inc&&trip.inc.cur!=null))return;if(trip.v27&&trip.v27.asleep&&!trip.v27.woke)return;
+  if(typeof V26C!=="undefined"&&(V26C||V26Q.some(q=>q.trip)))return;
+  const go=(k,fn)=>{if(T[k]&&now>=T[k]){T[k]=0;S.trip=trip;save();fn();return true;}return false;};
+  if(go("motAt",()=>v35MotAsk(T.mot)))return;if(go("sadAt",v35SadAsk))return;if(go("rushAt",v35RushAsk))return;go("duoAt",v35DuoAsk);}
+setInterval(()=>{try{v35Tick();}catch(e){console.error(e);}},1000);
+{const _cx=ctxHTML;ctxHTML=function(r){let h=_cx.apply(this,arguments);if(V35off()||!r||r.svc==="paquete")return h;try{const T=trip&&trip.r===r&&trip.v35,tags=[];
+    if(T&&T.sad&&T.sad.a)tags.push(`<span class="v26tag v27s">😔 Mal día: ${esc(T.sad.why)}</span>`);if(T&&T.fine)tags.push(`<span class="v26tag v27s">📸 Multa ${eur(T.fine.paid)} (simulado)</span>`);
+    if(T&&T.stops&&T.stops.length)tags.push(`<span class="v26tag v27s">🛑 ${T.stops.length} parada${T.stops.length>1?"s":""} · ${fmtWait(T.stops.reduce((a,s)=>a+s.min,0))} min</span>`);
+    if(tags.length){if(/class="v26tags/.test(h))h=h.replace(/(<div class="v26tags[^"]*"[^>]*>)/,"$1"+tags.join(""));else h+=`<div class="v26tags" style="margin:4px 0">${tags.join("")}</div>`;}}catch(e){console.error(e);}return h;};}
+{const st=document.createElement("style");st.textContent=`.v35row{border-top:1px dashed #2c3644}#v35Msgs .evq{margin-top:4px}`;document.head.appendChild(st);}
+
+// ---------- Ajustes ----------
+function syncV35UI(){if(!$("secV35"))return;const s=v35S();document.querySelectorAll("#secV35 input[data-v35k]").forEach(c=>c.checked=!!s[c.dataset.v35k]);const G=v35G(),st=$("v35St");if(st)st.textContent=`Multas simuladas: ${G.fines.length} (${eur(G.fines.reduce((a,f)=>a+f.paid,0))}) · mensajes después del viaje: ${Object.values(G.n).reduce((a,b)=>a+b,0)}.`;}
+{const a=$("secV34")||$("secV33")||$("secV32");if(a&&!$("secV35")&&!V35off()){v35S();v35G();a.insertAdjacentHTML("afterend",`<div class="sec" id="secV35"><h2>Versión 35: paradas reales, malos días y mensajes <span class="v29ver">v${APP_VER}</span></h2>
+  ${Object.keys(V35_LBL).map(k=>`<label><input type="checkbox" data-v35k="${k}"> ${V35_LBL[k]}</label>`).join("")}
+  <div class="sub" id="v35St"></div>
+  <div class="sub">${V35_DATA.n} frases nuevas de conversación y ligue (${V35_DATA.sty} estilos nuevos). Las paradas usan tiempo real (1 min = 60 s). Bares con nombre: lugares reales de OpenStreetMap; si no hay, «simulado». Multas: importes de la DGT (RDL 6/2015); radar y multa del juego, simulados.</div></div>`);
+  document.querySelectorAll("#secV35 input[data-v35k]").forEach(c=>c.onchange=()=>{v35S()[c.dataset.v35k]=c.checked;save();toast(V35_LBL[c.dataset.v35k].split(":")[0]+": "+(c.checked?"activado":"desactivado"));});}
+  try{syncV35UI();}catch(e){}}
+{const _se=syncEvUI;syncEvUI=function(){const v=_se.apply(this,arguments);try{syncV35UI();}catch(e){}return v;};}
+try{v35G();}catch(e){}
+
+window.V35={S:v35S,on:V35on,R:v35R,G:v35G,T:v35T,stopStart:v35StopStart,motAsk:v35MotAsk,sadAsk:v35SadAsk,sadBest:v35SadBest,rushAsk:v35RushAsk,duoAsk:v35DuoAsk,duoPair:v35DuoPair,postAsk:v35PostAsk,postPlan:v35PostPlan,bar:v35Bar,waitAmt:v35WaitAmt,spm:v35spm,data:V35_DATA,ver:"35.0"};
 
 
 </script>
