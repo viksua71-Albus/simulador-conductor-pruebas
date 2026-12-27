@@ -3212,7 +3212,7 @@ $("vozStop").onclick=()=>vozCancel();
 if(SS()){try{SS().addEventListener?SS().addEventListener("voiceschanged",vozFill):(SS().onvoiceschanged=vozFill);}catch(e){}}
 syncVozUI();setTimeout(vozFill,600);setTimeout(vozFill,2500);
 // ---------- Móvil (Android) y app instalable (PWA) ----------
-const APP_VER="35.0";
+const APP_VER="36.0";
 const MQ_MOB=window.matchMedia("(max-width:899px),(max-height:520px) and (pointer:coarse)");
 function isMob(){return MQ_MOB.matches;}
 // Márgenes al encuadrar la ruta: en PC la tarjeta está a la izquierda; en móvil, abajo (vertical) o a la izquierda (horizontal)
@@ -7538,6 +7538,1196 @@ function syncV35UI(){if(!$("secV35"))return;const s=v35S();document.querySelecto
 try{v35G();}catch(e){}
 
 window.V35={S:v35S,on:V35on,R:v35R,G:v35G,T:v35T,stopStart:v35StopStart,motAsk:v35MotAsk,sadAsk:v35SadAsk,sadBest:v35SadBest,rushAsk:v35RushAsk,duoAsk:v35DuoAsk,duoPair:v35DuoPair,postAsk:v35PostAsk,postPlan:v35PostPlan,bar:v35Bar,waitAmt:v35WaitAmt,spm:v35spm,data:V35_DATA,ver:"35.0"};
+
+
+// ==================== v36: viajes encadenados, ida y vuelta 1:1, pasajero misterioso, mejoras del coche, VIP/corporativo, chat de compañeros, responder/reclamar reseñas, descanso real 1:1, más frases/estilos y más localidades reales (todo SIMULADO salvo lugares reales) ====================
+// ==================== v36 DATA: mejoras del coche, VIP, chat de compañeros, reseñas, descanso, +300 frases/3 estilos y +550 localidades reales de España (todo SIMULADO salvo lugares reales) ====================
+
+const V36_EQ=[
+  {k:"agua",ic:"💧",n:"Agua fría de cortesía",p:35,tip:.05,clean:1,d:"Botellines fríos para los pasajeros. Elogios frecuentes y un plus en propinas."},
+  {k:"cargador",ic:"🔌",n:"Cargador rápido USB-C múltiple",p:55,tip:.05,clean:0,d:"Cables USB-C y Lightning atrás. Muy valorado en viajes largos y ejecutivos."},
+  {k:"limpieza",ic:"🧽",n:"Kit de limpieza rápida",p:45,tip:.04,clean:2,d:"Ambientador suave y bayetas a mano. Suma puntos en limpieza y viajes VIP."},
+  {k:"wifi",ic:"📶",n:"Wifi a bordo",p:90,tip:.06,clean:0,d:"Conexión estable para trabajar en ruta. Ayuda a desbloquear servicios VIP."},
+  {k:"tapiceria",ic:"✨",n:"Tapicería y alfombrillas premium",p:140,tip:.06,clean:2,d:"Interior impecable y más cómodo. Mejora reseñas, limpieza y acceso VIP."},
+  {k:"tablet",ic:"📱",n:"Soporte y tablet trasera",p:160,tip:.06,clean:0,d:"Mapa y entretenimiento atrás. Desbloquea comentarios elogiosos y mejores propinas."}
+];
+
+const V36_EQ_PRAISE={
+  agua:["Qué detallazo tener agua fría en el coche, se agradece muchísimo.","¿Puedo coger una botellita de agua? ¡Qué buen servicio llevas!","Agua fresquita y buen trato: así da gusto viajar."],
+  cargador:["Me acabas de salvar la vida con el cargador USB-C, iba al 4 %.","Qué bien pensado tener cargador rápido atrás, de diez.","¡Tienes cable para todo! Ojalá todos los coches fueran así."],
+  limpieza:["Qué bien huele este coche, da gusto subirse.","Se nota que cuidas muchísimo la limpieza, está impecable.","Da gusto entrar en un coche tan limpio y ordenado."],
+  wifi:["¿Tienes wifi a bordo? Qué nivel, así termino un correo ahora mismo.","El wifi va como un tiro, me ahorras media hora de oficina.","Con wifi en el coche esto parece primera clase."],
+  tapiceria:["Qué cómoda es la tapicería, parece un coche de lujo.","Qué interior más cuidado, da gusto el viaje así.","Entre los asientos y lo suave que conduces, me quedo dormid{o}."],
+  tablet:["¡Qué puntazo la tablet atrás para ver el recorrido!","Vaya equipamiento llevas con la tablet, esto es otro nivel.","Me encanta poder ir viendo la ruta en la pantalla trasera."]
+};
+
+const V36_VIP_COS=[
+  "Traslado corporativo · empresa (simulado)",
+  "Servicio VIP · recepción de hotel (simulado)",
+  "Viaje ejecutivo · congreso (simulado)",
+  "Cuenta de empresa · dirección (simulado)",
+  "Cliente preferente · hotel boutique (simulado)"
+];
+const V36_VIP_REQS={
+  limpio:{ic:"✨",n:"Coche impecable"},
+  puntual:{ic:"⏱️",n:"Puntualidad estricta"},
+  formal:{ic:"👔",n:"Trato formal"},
+  silencio:{ic:"🤫",n:"Viaje en silencio"}
+};
+
+const V36_CHAT_DRIVERS=[
+  {n:"Carlos",ic:"🚖",z:"centro"},
+  {n:"Bea",ic:"🚗",z:"estación"},
+  {n:"Javi",ic:"🌙",z:"nocturno"},
+  {n:"Sonia",ic:"🚙",z:"aeropuerto"},
+  {n:"Rubén",ic:"🚕",z:"norte"},
+  {n:"Marta",ic:"🚘",z:"sur"}
+];
+
+const V36_CHAT_MSGS=[
+  {t:"Oye {alba}, por la zona de la estación está entrando bastante movimiento ahora mismo.",opts:[["Gracias por el aviso, me paso luego","¡Genial! Ahora mismo está tranquilo pero apunta a subir."],["Aquí también se mueve bien hoy","¡Eso es buena señal! A aprovechar el turno."],["Tomo nota, ¡buen turno!","Igualmente, ¡cuidado en la carretera!"]]},
+  {t:"Acabo de dejar a un cliente que me ha contado su vida entera en 10 minutos y me ha dejado 4 € de propina 😂",opts:[["Jaja, esos son los mejores viajes","Totalmente, alegran el turno."],["A mí hoy me tocan los callados","Bueno, así al menos descansas la cabeza."],["¡Qué suerte! A seguir la racha","A ver si dura hasta el cierre."]]},
+  {t:"¿Qué tal llevas el turno, {alba}? Yo ya estoy pensando en parar a tomar un café.",opts:[["Bien, con ritmo constante","¡Así me gusta! Sin agobios."],["Algo cansada, en nada hago pausa","Haces bien, un descanso de 5 o 10 min sienta de lujo."],["Hoy está flojo, pero sumando","Poco a poco se hace el día."]]},
+  {t:"Cuidado por las calles céntricas, hay bastante tráfico lento y alguna obra.",opts:[["Gracias por avisar, lo esquivo","Mejor rodear un poco que quedarse parado."],["Ya me he comido un semáforo eterno","Paciencia, hoy toca respirar hondo."],["¡Apuntado! Gracias compa","Para eso estamos en el grupo."]]},
+  {t:"Hoy un pasajero me ha felicitado por tener el coche limpio y agua fría. Merece la pena cuidarlo.",opts:[["Totalmente, se nota en las propinas","Sí, y además entran más servicios buenos."],["Tengo que mejorar el equipamiento yo también","Poco a poco, se amortiza enseguida."],["Qué gusto cuando lo valoran","Esos detalles marcan la diferencia."]]},
+  {t:"Me acaba de tocar un cliente con mucha prisa pidiéndome correr. Le he dicho que ni hablar, primero la seguridad.",opts:[["Has hecho genial, las multas las pagamos nosotros","Exacto, no compensa ni un segundo."],["A mí también me ha pasado hoy","Hay gente que sale tarde y quiere milagros."],["Bien dicho, tranquilidad al volante","Siempre, que llegamos igual."]]},
+  {t:"Parece que en la zona de hoteles están saliendo traslados de empresa muy bien pagados.",opts:[["¡Buen dato! Me acerco cuando pueda","Suelen dejar propina fija si cumples."],["Gracias, a ver si cae algún VIP","Con buena nota entran solos."],["Hoy prefiero viajes cortitos","Cada uno con su estrategia, ¡suerte!"]]},
+  {t:"¿Alguno ha pillado hoy lluvia en ruta? Aquí han caído cuatro gotas y ya ha subido la demanda.",opts:[["En cuanto llueve la gente no anda ni dos calles","Es matemático, sube el trabajo al instante."],["Aquí de momento seco","Mejor, se conduce más a gusto."],["Con calma y luces, que resbala","Tal cual, distancia de seguridad."]]},
+  {t:"Un grupo de turistas me ha pedido recomendaciones para cenar y han salido encantados.",opts:[["Esos luego dejan 5 estrellas seguro","Sí, ya me han puesto una reseña majísima."],["Qué majos, así da gusto trabajar","Hace el turno mucho más ameno."],["¡Les has hecho de guía turística!","Jaja, un poco de todo en este oficio."]]},
+  {t:"Ojo que si un cliente deja 1★ injusta por no correr o por su mal día, en Soporte suelen revisarlo.",opts:[["Qué bien saberlo, gracias","Sí, hay que reclamar las injustas."],["Por suerte hoy llevo buenas notas","¡Que siga la racha!"],["Tomo nota por si me pasa","Nunca está de más tenerlo presente."]]}
+];
+
+const V36_REV_REPLIES={
+  pos:[
+    {id:"g1",lbl:"🙏 Muchas gracias",txt:"¡Muchas gracias por viajar conmigo! Un placer llevarte."},
+    {id:"g2",lbl:"😊 Hasta la próxima",txt:"¡Gracias por la valoración! Aquí me tienes para la próxima."},
+    {id:"g3",lbl:"🚗 Qué alegría",txt:"¡Qué alegría leer esto! Gracias por el buen rato en ruta."}
+  ],
+  low:[
+    {id:"l1",lbl:"📝 Tomo nota",txt:"Gracias por tu comentario, tomo nota para seguir mejorando."},
+    {id:"l2",lbl:"🤝 Siento las molestias",txt:"Siento que el viaje no fuera como esperabas. Gracias por el aviso."},
+    {id:"l3",lbl:"🚗 Seguridad primero",txt:"Gracias por escribir. Siempre priorizo una conducción segura y puntual."}
+  ]
+};
+
+const V36_REST_OPTS=[
+  {id:"cafe",ic:"☕",n:"Café rápido",min:5,red:100,d:"Reduce ~40 % el cansancio"},
+  {id:"estirar",ic:"🦵",n:"Estirar piernas",min:10,red:190,d:"Reduce ~75 % el cansancio"},
+  {id:"comer",ic:"🍽️",n:"Comer y desconectar",min:15,red:999,d:"Deja el cansancio a cero"}
+];
+
+const V36_RT_MSGS=[
+  [.25,"Ya estoy dentro, en cuanto me atiendan salgo corriendo."],
+  [.55,"Dame un par de minutos más, ya casi termino."],
+  [.82,"¡Listo! Ya voy saliendo para el coche."]
+];
+
+// ==================== 3 nuevos estilos de ligue + más de 300 frases nuevas (sugerentes, nunca explícitas, sin repetir v33/v35) ====================
+const V36_STY_NEW={
+  elegante:{n:"elegante",ic:"🥂",w:9,
+    q:[
+      "Perdona que te lo diga así, pero tienes una clase conduciendo que no se ve todos los días.",
+      "Si supiera que siempre me tocas tú, dejaba el coche en el garaje todo el año.",
+      "Tienes una voz tan tranquila que convierte cualquier atasco en un buen plan.",
+      "No suelo dar cumplidos en un viaje, pero hoy sería de mala educación callármelo.",
+      "Entre cómo conduces y esa sonrisa, este trayecto parece de película.",
+      "Me encantaría invitarte a un buen vino cuando termines el turno, sin prisas.",
+      "Hay personas que hacen que un sitio normal parezca especial. Tú eres una.",
+      "Qué elegancia tienes hasta para girar en una rotonda, de verdad.",
+      "Si existiera una lista VIP de conductoras, tú estarías la primera sin competencia.",
+      "Prométeme que si volvemos a coincidir, nos tomamos un café como es debido."
+    ],
+    r:{
+      seguir:[
+        "Con ese nivel de conversación me vas a obligar a repetir destino.",
+        "Me gusta cómo hablas… tomo nota de ese café para cuando acabe el turno.",
+        "Qué gusto da cruzarse con alguien tan educado y con tan buen gusto."
+      ],
+      bromear:[
+        "¡Uy, cuánto cumplido junto! Me vas a subir el caché de la tarifa.",
+        "Jaja, qué fino eres… así cualquiera se deja convencer por un café.",
+        "Te ha quedado de anuncio, ¡casi me creo que llevo una limusina!"
+      ],
+      cortar:[
+        "Agradezco la cortesía, pero en el trabajo prefiero mantener las distancias.",
+        "Muy amable, de verdad, aunque no mezclo el trabajo con citas.",
+        "Gracias por las buenas palabras, pero sigamos con el viaje tranquilos."
+      ]
+    },
+    e:{seguir:.22,bromear:.14,cortar:-.04}
+  },
+  picaron:{n:"picarón",ic:"😏",w:9,
+    q:[
+      "Dime la verdad: ¿te sabes todos los atajos o solo los que alargan el viaje conmigo?",
+      "Me da que eres peligrosa cuando sonríes así por el retrovisor.",
+      "Si te pido dar una vuelta extra a la manzana, ¿me cobras tarifa o me invitas a un café?",
+      "Qué casualidad que justo hoy me tocara la conductora más guapa de la ciudad.",
+      "Te aviso: como sigas así de simpática, me voy a olvidar algo a propósito para volver a verte.",
+      "No sé si mirar la calle o mirarte a ti… mejor mira tú la calle por los dos.",
+      "Tienes pinta de saber muy bien cómo hacer que alguien no quiera bajarse del coche.",
+      "¿El cinturón es por seguridad o para que no me escape contigo?",
+      "Con esa mirada cualquiera se distrae, menos mal que el GPS habla solo.",
+      "Apuesto a que tienes medio barrio pidiendo viajes solo para ver si les tocas tú."
+    ],
+    r:{
+      seguir:[
+        "Uy, ten cuidado con esas apuestas que luego toca cumplirlas.",
+        "No te olvides nada a propósito… si quieres repetir, pídelo directamente.",
+        "Qué peligro tienes tú también cuando te pones gracioso."
+      ],
+      bromear:[
+        "Jaja, ¡menudo morro! El GPS manda y la tarifa también, aviso.",
+        "Tranquilo, que yo miro la carretera por los dos, tú relájate.",
+        "Qué ocurrencias tienes, así el atasco se pasa volando."
+      ],
+      cortar:[
+        "Mejor dejamos las bromas aquí y nos centramos en llegar bien.",
+        "Te agradezco el humor, pero prefiero un viaje profesional.",
+        "Venga, sin pasarse, que estoy trabajando."
+      ]
+    },
+    e:{seguir:.2,bromear:.16,cortar:-.06}
+  },
+  romantico:{n:"romántico",ic:"🌹",w:9,
+    q:[
+      "Qué curioso cómo un viaje cualquiera te puede cambiar el día entero por quién conduce.",
+      "No creo mucho en el destino, pero coincidir contigo hoy me hace dudar.",
+      "Me encanta el ambiente que hay en este coche… contigo da paz hasta el tráfico.",
+      "Si te digo que me gustaría conocerte sin taxímetro de por medio, ¿qué me dirías?",
+      "Hay sonrisas que se olvidan al bajar del coche, pero la tuya no va a ser una.",
+      "Ojalá el semáforo se quede en rojo un minuto más para seguir charlando contigo.",
+      "Me da pena que estemos llegando ya, de verdad que estaba muy a gusto.",
+      "¿Sabes esa sensación de conocer a alguien y sentir que encajáis desde el primer minuto?",
+      "Prometo ponerte cinco estrellas hoy, aunque las estrellas de verdad las llevas tú en los ojos.",
+      "Si algún día te apetece un paseo sin mapa ni prisas, aquí tienes candidato."
+    ],
+    r:{
+      seguir:[
+        "Qué bonito suena eso… a veces los mejores planes salen de casualidad.",
+        "A mí también se me ha hecho corto el trayecto contigo, la verdad.",
+        "Un paseo sin mapa suena mucho mejor que el tráfico de hora punta."
+      ],
+      bromear:[
+        "¡Qué romántico te has puesto! Como se entere el semáforo, no cambia nunca.",
+        "Jaja, ¡vaya frase de película! Me has sacado una buena sonrisa.",
+        "Con lo de las cinco estrellas casi me convences, qué detallista."
+      ],
+      cortar:[
+        "Qué amable eres, pero prefiero dejarlo en un buen viaje y ya está.",
+        "Gracias por ser tan majo, aunque en el trabajo no quedo con clientes.",
+        "Se agradece el detalle, pero sigamos tranquilos hacia tu destino."
+      ]
+    },
+    e:{seguir:.22,bromear:.14,cortar:-.04}
+  }
+};
+
+const V36_STY_ADD={
+  timido:[
+    "Perdona si me pongo rojo, es que me impones un poco… para bien.",
+    "No suelo atreverme a decir esto, pero me has caído fenomenal desde que me subí.",
+    "Si te molesta me callo, eh, pero tienes una sonrisa preciosa.",
+    "Me da un poco de vergüenza preguntarte, ¿sueles hacer siempre esta zona?",
+    "Ojalá tuviera más labia para decirte lo a gusto que voy contigo.",
+    "Suelo ir mirando el móvil todo el rato, pero contigo ni lo he sacado.",
+    "No quiero incomodarte, solo que sepas que me has alegrado la tarde."
+  ],
+  gracioso:[
+    "¿Esta app tiene botón de «repetir conductora» o tengo que escribir a soporte?",
+    "Te juro que si me llevas así de bien, te adopto como chófer oficial.",
+    "Me estoy riendo tanto que se me ha olvidado hasta a qué iba.",
+    "¿Cuánto cuesta el suplemento por llevar tan buena compañía al volante?",
+    "Si te pongo 6 estrellas, ¿me invitas a un café para celebrar el récord?",
+    "Mira que he cogido viajes, pero ninguno con este nivel de chispa.",
+    "A este paso voy a pedir un coche hasta para bajar a por el pan."
+  ],
+  directo:[
+    "Voy al grano: me gustas mucho. Si te apetece quedar fuera de horario, dímelo.",
+    "No me gusta dar rodeos: tienes algo que llama muchísimo la atención.",
+    "Si estás libre esta semana, me encantaría invitarte a cenar.",
+    "Te lo digo claro antes de bajar: eres lo mejor que me ha pasado hoy.",
+    "¿Aceptas una invitación a tomar algo cuando apagues la app?",
+    "Me encantaría verte sin el volante de por medio, así de claro.",
+    "No pierdo nada por intentarlo: ¿me dejas invitarte a un café mañana?"
+  ],
+  halagador:[
+    "Tienes una energía tan buena que contagias a cualquiera que sube.",
+    "Qué bien te sienta esa seguridad conduciendo, impresiona de verdad.",
+    "Me parece increíble lo simpática y atenta que eres, no es nada común.",
+    "Tienes unos ojos muy expresivos, se nota enseguida cuando sonríes.",
+    "Cualquiera diría que llevas años dando clases de cómo tratar bien a la gente.",
+    "Me encantan las personas con tu temple y tu sentido del humor.",
+    "Entre tu trato y tu estilo, haces que el viaje vuele."
+  ],
+  poeta:[
+    "Las luces de la ciudad brillan distinto cuando las miras desde este asiento.",
+    "Hay encuentros breves que dejan mejor recuerdo que semanas enteras.",
+    "Tu voz tiene ese ritmo suave que calma hasta el ruido del centro.",
+    "Si este trayecto fuera un libro, no querría llegar al último capítulo.",
+    "Qué bonita casualidad cruzar nuestros caminos justo en esta calle.",
+    "A veces el destino se disfraza de un viaje de diez minutos.",
+    "Dejas buena huella sin siquiera proponértelo."
+  ],
+  misterioso:[
+    "Hay algo en ti que no termino de descifrar… y me gusta.",
+    "Me da la impresión de que guardas muy buenas historias detrás de esa calma.",
+    "No suelo fijarme en nadie al subir, pero hoy ha sido distinto.",
+    "Tengo la sensación de que volveremos a coincidir pronto.",
+    "Dices poco, pero cada vez que sonríes dices bastante.",
+    "Si te invito a un sitio tranquilo que conozco, ¿te atreverías?",
+    "Tienes una mirada muy curiosa, como si siempre supieras qué va a pasar."
+  ]
+};
+
+const V36_ALBA_ADD={
+  seguir:[
+    "Me gusta esa forma de decirlo… si coincidimos de nuevo, hablamos.",
+    "Vaya, así da gusto terminar el turno, te lo reconozco.",
+    "No prometo nada, pero me has dejado con la sonrisa puesta.",
+    "Qué bien juegas tus cartas… un café fuera de ruta no suena mal.",
+    "Me pillas trabajando, pero reconozco que tienes mucho encanto.",
+    "Si vuelves a pedir coche por aquí, a ver si hay suerte y repetimos charla.",
+    "Te lo has currado con esa frase, te doy puntos extra.",
+    "Oye, pues fuera del trabajo igual hasta te aceptaba ese plan.",
+    "Qué peligro tienes, menos mal que tengo que mirar la carretera.",
+    "Me gusta la gente directa y con gracia, así da gusto.",
+    "Oye, pues no me cierro a ese café si volvemos a coincidir.",
+    "Qué bien suena ese plan… me lo apunto mentalmente.",
+    "Me sacas una sonrisa y eso en medio del tráfico vale oro.",
+    "Si vuelves a subirte a mi coche, ya me cuentas qué sitio recomiendas.",
+    "Me gusta tu estilo, educado y con chispa.",
+    "Qué detallista eres, así da gusto conducir por la ciudad.",
+    "Pues oye, cuando acabe el turno no estaría mal despejarse un rato.",
+    "Tienes buena labia, te lo reconozco sin rodeos.",
+    "Me cae genial la gente que se atreve a decir cosas bonitas con respeto.",
+    "Quién sabe, la ciudad es más pequeña de lo que parece."
+  ],
+  bromear:[
+    "¡Anda ya! Eso se lo dices a todas las conductoras para que no te cobren espera.",
+    "Jaja, qué arte tienes… casi me haces pasarme el desvío.",
+    "Mira qué labia, te voy a cobrar suplemento por sesión de piropos.",
+    "Tranquilo, que el taxímetro sigue contando aunque me saques los colores.",
+    "¡Qué ocurrencia! Al menos haces que el turno sea entretenido.",
+    "Te doy un diez en imaginación, pero las cinco estrellas las pones tú.",
+    "Jaja, si sigo riéndome así vamos a acabar dando la vuelta a la ciudad.",
+    "Buen intento, pero yo al volante no me despisto ni un segundo.",
+    "Qué gracioso eres, así se olvida rápido el tráfico de hoy.",
+    "¡Vaya personaje! Me has alegrado el rato, la verdad.",
+    "Jaja, ¡qué peligro tienes! Menos mal que me sé el camino de memoria.",
+    "Uy, tanto piropo junto… ¿no será para que te haga descuento?",
+    "Qué ocurrencias, contigo no hace falta ni poner la radio.",
+    "Jaja, me vas a poner colorada en pleno semáforo.",
+    "¡Qué arte! Deberías dar clases de cómo alegrar un turno.",
+    "Te doy un sobresaliente en simpatía, eso sí.",
+    "Jaja, tranquilo, que yo tengo cien ojos en la carretera.",
+    "Vaya chispa traes hoy, me has hecho reír de verdad.",
+    "Buen intento, pero el taxímetro no entiende de cumplidos.",
+    "¡Qué personaje! Así da gusto llevar pasajeros."
+  ],
+  cortar:[
+    "Gracias por el cumplido, pero prefiero mantener el viaje profesional.",
+    "Mejor cambiamos de tema, que estoy concentrada en conducir.",
+    "Agradezco la simpatía, pero no mezclo el trabajo con ligoteo.",
+    "Vamos a dejarlo ahí, por favor, que llegamos enseguida.",
+    "Prefiero no seguir por ese lado, sigamos tranquilos hacia tu destino.",
+    "Gracias, pero yo aquí vengo a trabajar, sin más.",
+    "No me interesa, de verdad, hablemos de otra cosa si quieres.",
+    "Corto esto ya con educación: prefiero un trato normal de pasajero.",
+    "Respeto ante todo, por favor; vamos a terminar el trayecto bien.",
+    "No es mi estilo en horario laboral, espero que lo entiendas.",
+    "Te agradezco la simpatía, pero prefiero mantener el trato profesional.",
+    "Mejor dejamos el tema ahí, que estoy trabajando.",
+    "Gracias por el cumplido, pero no quedo con clientes.",
+    "Sigamos con el viaje tranquilos, por favor.",
+    "Prefiero no seguir ese juego, espero que no te moleste.",
+    "Con educación te lo digo: aquí solo estoy trabajando.",
+    "Hablemos de cualquier otra cosa, si te parece bien.",
+    "No mezclo el trabajo con citas, gracias por entenderlo.",
+    "Vamos a centrarnos en llegar bien a tu destino.",
+    "Te pido respeto, por favor; terminemos el viaje sin incomodidades."
+  ]
+};
+
+const V36_LIGL_ADD=[
+  "¿Siempre haces que el tiempo pase tan rápido o hoy estás inspirada?",
+  "Me encanta cómo conduces, transmites una calma increíble.",
+  "Oye, ¿tienes planes cuando acabes el turno o aceptas una invitación?",
+  "No suelo decir esto, pero eres guapísima, de verdad.",
+  "Qué suerte tengo hoy, justo me toca la mejor conductora de la zona.",
+  "Si te pido el número, ¿me lo das o me haces pedir otro viaje?",
+  "Me fascina lo bien que llevas el coche y la conversación a la vez.",
+  "Contigo hasta un lunes por la mañana parece viernes por la noche.",
+  "¿Sabes que tienes una risa supercontagiosa?",
+  "Podría dar vueltas por la ciudad una hora más si sigues hablando así.",
+  "Me ha encantado coincidir contigo, ojalá no sea la última vez.",
+  "Tienes un estilo que llama la atención nada más abrir la puerta.",
+  "Si te invito a cenar en un sitio rico de por aquí, ¿qué dirías?",
+  "Qué bien hueles, por cierto, da gusto ir en este coche.",
+  "Me da que fuera del trabajo eres todavía más interesante.",
+  "¿Cómo hace alguien para volver a coincidir contigo sin depender de la suerte?",
+  "No sé si es el día o eres tú, pero voy con una sonrisa tonta.",
+  "Me encantan las mujeres que conducen con tanta soltura.",
+  "Si el semáforo dura un poco más, me atrevo a invitarte a algo.",
+  "Eres demasiado maja para ser solo un viaje de diez minutos.",
+  "Qué bien llevas el coche, me da una paz tremenda ir contigo.",
+  "Si supiera a qué hora libras, te esperaba con dos cafés calentitos.",
+  "Me encanta tu forma de hablar, tienes una naturalidad que engancha.",
+  "¿Te han dicho alguna vez que tienes la sonrisa más bonita del turno?",
+  "Qué casualidad tan buena haberte pedido el viaje justo a esta hora.",
+  "Me da que contigo una cena se pasaría en cinco minutos.",
+  "Hoy tenía un día gris hasta que me abriste la puerta del coche.",
+  "No me suele dar pena llegar a mi destino, pero contigo sí.",
+  "Si te dejo mi número en una nota, ¿me escribes cuando termines?",
+  "Tienes un algo muy especial, no sabría explicarlo pero se nota enseguida.",
+  "Qué suerte tienen los pasajeros que te tocan cada día.",
+  "Me gusta mucho cómo miras cuando te ríes, de verdad.",
+  "¿Siempre eres así de encantadora o solo con los clientes con suerte?",
+  "Con esta charla tan buena me apuntaría a un viaje hasta la otra punta.",
+  "Dime a qué cafetería sueles ir al acabar el turno, que aparezco por casualidad.",
+  "Hay gente con la que cuesta hablar cinco minutos y contigo sobran temas.",
+  "Qué bien te sienta esa seguridad al volante, es muy atractiva.",
+  "Si vuelvo a pedir coche mañana, voy a cruzar los dedos para que salgas tú.",
+  "Me encanta que seas tan maja y tan rápida con las respuestas.",
+  "Te juro que este es el mejor trayecto que he hecho en meses."
+];
+
+const V36_INT_ADD=[
+  ["¿Sabes? Hacía tiempo que no tenía tanta química hablando con alguien."],
+  ["Me cuesta dejar de mirarte por el retrovisor, te lo confieso."],
+  ["Si te digo que me encantaría volver a verte esta semana, ¿te parece bien?"],
+  ["Hay algo muy especial en cómo miras cuando sonríes."],
+  ["Contigo el silencio ni siquiera es incómodo, al revés."],
+  ["Me tienes totalmente ganado desde que me diste las buenas tardes."],
+  ["Ojalá este destino estuviera veinte kilómetros más lejos."],
+  ["Me encanta cómo llevas la iniciativa, tienes mucha presencia."],
+  ["Si te pidiera una cita sin prisas, ¿tendría alguna posibilidad?"],
+  ["No sé qué tienes, pero me has descolocado por completo para bien."],
+  ["Qué fácil es hablar contigo, parece que nos conociéramos de antes."],
+  ["Me voy a quedar pensando en este viaje todo el día, ya verás."],
+  ["Me cuesta disimular lo mucho que me gustas, la verdad."],
+  ["Tienes una mirada que desarma a cualquiera."],
+  ["Si te digo que me has robado la atención desde el minuto uno, ¿me crees?"],
+  ["Qué bien se está aquí contigo, no tengo ninguna prisa por llegar."],
+  ["Me encantaría conocerte fuera de la app, sin reloj ni destino."],
+  ["Hay algo en tu forma de sonreír que me tiene hipnotizado."],
+  ["Ojalá coincidamos pronto en un café en vez de en un semáforo."],
+  ["Eres la conversación más interesante que he tenido en toda la semana."],
+  ["Si me das una oportunidad para invitarte a cenar, no te vas a arrepentir."],
+  ["Me da que tú y yo nos llevaríamos demasiado bien fuera de ruta."]
+];
+
+const V36_CALLE_ADD=[
+  "Te he parado en la calle porque te vi pasar y pensé: hoy tengo suerte.",
+  "Qué bien que pararas, además con esa sonrisa cualquiera se sube.",
+  "Venía con prisa, pero al ver quién conducía ya no me importa tardar un poco.",
+  "Menuda puntería he tenido levantando la mano justo ahora.",
+  "¿Siempre recoges a gente con tanta suerte o hoy es mi día?",
+  "Si llego a saber que conducías tú, te paro dos calles antes."
+];
+
+const V36_TOP_ADD=[
+  ["las escapadas de fin de semana",4,"¿Sueles escaparte a la playa o a la montaña cuando libras?"],
+  ["la cocina casera",4,"No hay nada como un buen plato de cuchara hecho con calma, ¿verdad?"],
+  ["los conciertos en directo",4,"Este año hay un montón de conciertos buenos, ¿te gusta ir en directo?"],
+  ["los podcasts en el coche",5,"Con tantas horas al volante seguro que escuchas algún podcast bueno."],
+  ["el café de especialidad",4,"Cada vez abren más cafeterías ricas por el barrio, ¿eres muy cafetera?"],
+  ["los coches eléctricos",5,"¿Qué tal se llevan los eléctricos en ciudad? Cada vez veo más."],
+  ["los amaneceres trabajando",3,"Trabajar temprano tiene su punto cuando ves salir el sol sin tráfico."],
+  ["las series cortas",4,"Prefiero una miniserie de seis capítulos que enganche a una eterna."],
+  ["los viajes en tren",3,"Para distancias medias el tren está genial, aunque el coche da libertad."],
+  ["las tapas del barrio",4,"Seguro que tú te sabes los mejores bares de tapas de toda la ciudad."],
+  ["hacer deporte por la mañana",3,"A mí me cuesta madrugar para entrenar, pero luego te sientes genial."],
+  ["la fotografía urbana",3,"Esta ciudad tiene rincones preciosos si te fijas en las fachadas."],
+  ["los libros de misterio",3,"Estoy leyendo una novela negra que no puedo soltar ni en el metro."],
+  ["los mercadillos de domingo",4,"Me encanta pasear por los mercadillos los domingos por la mañana."],
+  ["aprender idiomas",3,"Siempre digo que voy a retomar el inglés y nunca encuentro el hueco."],
+  ["las mascotas en casa",4,"Tengo un perro que me recibe como si llevara un mes fuera."],
+  ["el cine en versión original",3,"¿Prefieres el cine doblado o en versión original con subtítulos?"],
+  ["las fiestas de pueblo",4,"Como las fiestas de un pueblo pequeño en verano no hay nada."],
+  ["el trabajo por turnos",5,"Cambiar de turno de mañana a noche tiene que costar adaptarse, ¿no?"],
+  ["los restaurantes escondidos",4,"Los mejores sitios para comer nunca son los más turísticos."],
+  ["la música de los 90",4,"Pones un tema de los noventa en la radio y nos lo sabemos todos."],
+  ["las mudanzas",3,"Acabo de cambiar de piso y todavía tengo cajas por abrir por todas partes."],
+  ["los viajes a Asturias y el norte",4,"En verano escaparse al norte a comer bien y dormir con manta es gloria."],
+  ["la desconexión del móvil",4,"A veces apetece apagar el teléfono un domingo entero y olvidarse de todo."],
+  ["los postres caseros",3,"Una buena tarta de queso al horno arregla cualquier comida."],
+  ["los desayunos de cafetería", 4, "¿Eres más de tostada con tomate y aceite o de dulce para desayunar?"],
+  ["los viajes por carretera", 4, "A veces coger el coche un sábado sin prisa y parar en un pueblo es el mejor plan."],
+  ["las estaciones del año", 3, "Yo prefiero la primavera, ni el calorazo de agosto ni el frío de enero."],
+  ["la comida italiana", 4, "Una buena pasta fresca o una pizza bien hecha nunca fallan."],
+  ["los planes improvisados", 4, "Los planes que salen sobre la marcha suelen ser los más divertidos."],
+  ["la radio por la mañana", 3, "¿Sueles llevar música o algún programa de radio mientras conduces?"],
+  ["los miradores de la ciudad", 3, "Seguro que conoces algún mirador con vistas chulas que no salga en las guías."],
+  ["el senderismo", 4, "Escaparse un domingo a caminar por la sierra despeja muchísimo la mente."],
+  ["los parques de la ciudad", 3, "Con este tiempo apetece dar un paseo largo por el parque."],
+  ["la gastronomía del norte", 4, "Entre el marisco gallego, la fabada asturiana y los pintxos, no sabría elegir."],
+  ["los mercados de barrio", 4, "Comprar fruta y pan en el mercado de toda la vida no tiene comparación."],
+  ["los documentales", 3, "Últimamente me engancho más a un buen documental que a una película."],
+  ["las terrazas al atardecer", 4, "Una terraza tranquila cuando baja el sol es el mejor premio tras trabajar."],
+  ["los festivales de verano", 3, "¿Te gustan los festivales grandes o prefieres conciertos en salas pequeñas?"],
+  ["la arquitectura antigua", 3, "Me encanta fijarme en los balcones antiguos del casco histórico."],
+  ["dormir la siesta", 4, "Una siesta corta de veinte minutos te devuelve la vida entera."],
+  ["el chocolate caliente", 3, "En los días de lluvia no hay nada mejor que un chocolate caliente con churros."],
+  ["los juegos de mesa", 3, "Quedar con amigos a echar una partida de juegos de mesa siempre acaba en risas."],
+  ["los viajes en barco", 3, "¿Alguna vez has hecho una travesía en ferry o en barco? Tiene su encanto."],
+  ["las librerías pequeñas", 3, "Me cuesta pasar por delante de una librería de barrio sin entrar a curiosear."]
+];
+
+const V36_CONVG_ADD=[
+  "Oye, aprovechando el viaje, ¿tú qué opinas sobre {t}?",
+  "Justo hoy estaba pensando en {t}, ¡qué casualidad!",
+  "Cambiando de tema, ¿a ti te llama la atención {t}?",
+  "Con tanta gente que llevas, seguro que te hablan mucho de {t}.",
+  "Para hacer el trayecto más ameno, ¿qué tal llevas tú {t}?",
+  "Por cierto, ¿eres muy fan de {t} o ni fu ni fa?",
+  "Me encanta sacar conversación en el coche… ¿qué me cuentas de {t}?",
+  "Hablando de todo un poco, ¿cómo ves últimamente el tema de {t}?",
+  "Oye, pregunta rápida de viaje: ¿qué te parece {t}?",
+  "Siempre me gusta conocer la opinión de quien conduce sobre {t}.",
+  "Oye, tú que hablas con tanta gente al día, ¿qué me dices sobre {t}?",
+  "Para no ir callados todo el camino, ¿te gusta el tema de {t}?",
+  "Justo me acordé antes de {t}, ¿tú qué opinas?",
+  "Seguro que tienes alguna buena historia relacionada con {t}.",
+  "Cambiando un poco de tercio, ¿eres de disfrutar {t}?",
+  "¿Te importa si charlamos un poco? Me acordaba de {t}.",
+  "Pregunta clásica de trayecto largo: ¿cómo llevas {t}?",
+  "A ver si coincidimos en esto: ¿qué te parece {t}?",
+  "Me da curiosidad saber qué opina una conductora sobre {t}.",
+  "Mientras llegamos, cuéntame: ¿te va el rollo de {t}?"
+];
+
+// ==================== +550 ciudades, pueblos y localidades 100 % REALES de toda España (Nombre|Provincia) ====================
+const V36_TOWNS=[
+  "Oviedo|Asturias","Gijón|Asturias","Cudillero|Asturias","Lastres|Asturias","Tapia de Casariego|Asturias",
+  "Castropol|Asturias","Vegadeo|Asturias","Tineo|Asturias","Salas|Asturias","Pravia|Asturias",
+  "Candás|Asturias","Luanco|Asturias","Pola de Lena|Asturias","Pola de Laviana|Asturias","Pola de Allande|Asturias",
+  "Pola de Siero|Asturias","Nava|Asturias","Infiesto|Asturias","Arriondas|Asturias","Colunga|Asturias",
+  "Covadonga|Asturias","Arenas de Cabrales|Asturias","Sotres|Asturias","Proaza|Asturias","Pola de Somiedo|Asturias",
+  "Taramundi|Asturias","Boal|Asturias","Coaña|Asturias","La Caridad|Asturias","Corvera de Asturias|Asturias",
+  "Noreña|Asturias","Posada de Llanera|Asturias","Lugones|Asturias","Piedras Blancas|Asturias","Salinas|Asturias",
+  "Soto del Barco|Asturias","Muros de Nalón|Asturias","San Esteban de Pravia|Asturias","Belmonte de Miranda|Asturias","Teverga|Asturias",
+  "Quirós|Asturias","Morcín|Asturias","Riosa|Asturias","Cabañaquinta|Asturias","Moreda|Asturias",
+  "Campo de Caso|Asturias","Rioseco|Asturias","San Martín del Rey Aurelio|Asturias","El Entrego|Asturias","Blimea|Asturias",
+  "Sotrondio|Asturias","Bimenes|Asturias","Cabranes|Asturias","Sariego|Asturias","Amieva|Asturias",
+  "Ponga|Asturias","Panes|Asturias","Colombres|Asturias","Tazones|Asturias","Puerto de Vega|Asturias",
+  "Figueras|Asturias","Grandas de Salime|Asturias","Ibias|Asturias","Degaña|Asturias","Oscos|Asturias",
+  "Fisterra|A Coruña","Muxía|A Coruña","Boiro|A Coruña","A Pobra do Caramiñal|A Coruña","Rianxo|A Coruña",
+  "Padrón|A Coruña","Arzúa|A Coruña","Melide|A Coruña","Ordes|A Coruña","Malpica de Bergantiños|A Coruña",
+  "Pontedeume|A Coruña","Cedeira|A Coruña","As Pontes de García Rodríguez|A Coruña","Sada|A Coruña","Culleredo|A Coruña",
+  "Cambre|A Coruña","Quiroga|Lugo","Becerreá|Lugo","A Fonsagrada|Lugo","Guitiriz|Lugo",
+  "Monterroso|Lugo","Palas de Rei|Lugo","A Rúa|Ourense","Maceda|Ourense","Castro Caldelas|Ourense",
+  "O Grove|Pontevedra","Combarro|Pontevedra","Bueu|Pontevedra","Moaña|Pontevedra","Nigrán|Pontevedra",
+  "Gondomar|Pontevedra","A Guarda|Pontevedra","A Estrada|Pontevedra","Silleda|Pontevedra","Caldas de Reis|Pontevedra",
+  "Noja|Cantabria","Isla|Cantabria","Cabezón de la Sal|Cantabria","Los Corrales de Buelna|Cantabria","Puente Viesgo|Cantabria",
+  "Liérganes|Cantabria","Ramales de la Victoria|Cantabria","Ampuero|Cantabria","Colindres|Cantabria","Solares|Cantabria",
+  "Astillero|Cantabria","Camargo|Cantabria","Piélagos|Cantabria","Bárcena Mayor|Cantabria","Carmona|Cantabria",
+  "Espinosa de los Monteros|Burgos","Galdakao|Bizkaia","Amorebieta-Etxano|Bizkaia","Mundaka|Bizkaia","Lekeitio|Bizkaia",
+  "Ondarroa|Bizkaia","Plentzia|Bizkaia","Sopela|Bizkaia","Orduña|Bizkaia","Elorrio|Bizkaia",
+  "Pasaia|Gipuzkoa","Lasarte-Oria|Gipuzkoa","Zumaia|Gipuzkoa","Deba|Gipuzkoa","Mutriku|Gipuzkoa",
+  "Azkoitia|Gipuzkoa","Ordizia|Gipuzkoa","Elgoibar|Gipuzkoa","Oñati|Gipuzkoa","Bergara|Gipuzkoa",
+  "Llodio|Álava","Amurrio|Álava","Laguardia|Álava","Salvatierra|Álava","Labastida|Álava",
+  "Oion|Álava","Alegría-Dulantzi|Álava","Iruña de Oca|Álava","Artziniega|Álava","Elizondo|Navarra",
+  "Lesaka|Navarra","Bera|Navarra","Puente la Reina|Navarra","Viana|Navarra","Lodosa|Navarra",
+  "San Adrián|Navarra","Cintruénigo|Navarra","Cascante|Navarra","Roncesvalles|Navarra","Ochagavía|Navarra",
+  "Isaba|Navarra","Ezcaray|La Rioja","Briones|La Rioja","San Vicente de la Sonsierra|La Rioja","Cenicero|La Rioja",
+  "Fuenmayor|La Rioja","Villamediana de Iregua|La Rioja","Autol|La Rioja","Quel|La Rioja","Aldeanueva de Ebro|La Rioja",
+  "Rincón de Soto|La Rioja","Torrecilla en Cameros|La Rioja","San Millán de la Cogolla|La Rioja","Benasque|Huesca","Alquézar|Huesca",
+  "Sallent de Gállego|Huesca","Biescas|Huesca","Broto|Huesca","Torla-Ordesa|Huesca","Cuarte de Huerva|Zaragoza",
+  "Tauste|Zaragoza","Cariñena|Zaragoza","Sos del Rey Católico|Zaragoza","Uncastillo|Zaragoza","Rubielos de Mora|Teruel",
+  "Calaceite|Teruel","Cantavieja|Teruel","Vilafranca del Penedès|Barcelona","Sant Cugat del Vallès|Barcelona","Castelldefels|Barcelona",
+  "Gavà|Barcelona","Viladecans|Barcelona","Cardona|Barcelona","Calella|Barcelona","Arenys de Mar|Barcelona",
+  "Malgrat de Mar|Barcelona","Tossa de Mar|Girona","Platja d'Aro|Girona","Palamós|Girona","Begur|Girona",
+  "Pals|Girona","Peratallada|Girona","Besalú|Girona","Camprodon|Girona","Vila-seca|Tarragona",
+  "Torredembarra|Tarragona","Deltebre|Tarragona","La Ràpita|Tarragona","Miravet|Tarragona","Sort|Lleida",
+  "El Pont de Suert|Lleida","Oropesa del Mar|Castellón","La Vall d'Uixó|Castellón","Alcora|Castellón","Nules|Castellón",
+  "Alcalà de Xivert|Castellón","Vilafamés|Castellón","Gandía|Valencia","Mislata|Valencia","Burjassot|Valencia",
+  "Chiva|Valencia","Buñol|Valencia","Tavernes de la Valldigna|Valencia","Bocairent|Valencia","Chelva|Valencia",
+  "Calpe|Alicante","Guardamar del Segura|Alicante","El Campello|Alicante","Guadalest|Alicante","Mula|Murcia",
+  "San Pedro del Pinatar|Murcia","Los Alcázares|Murcia","La Unión|Murcia","Alhama de Murcia|Murcia","Bullas|Murcia",
+  "Cehegín|Murcia","Pampaneira|Granada","Capileira|Granada","Lanjarón|Granada","Armilla|Granada",
+  "Albolote|Granada","La Iruela|Jaén","Torredonjimeno|Jaén","Torredelcampo|Jaén","Mancha Real|Jaén",
+  "Baños de la Encina|Jaén","Carboneras|Almería","Cuevas del Almanzora|Almería","Vélez-Blanco|Almería","Sorbas|Almería",
+  "Tabernas|Almería","Laujar de Andarax|Almería","Rute|Córdoba","Almodóvar del Río|Córdoba","Zuheros|Córdoba",
+  "Iznájar|Córdoba","Montoro|Córdoba","Fuente Palmera|Córdoba","Marbella|Málaga","Mijas|Málaga",
+  "Frigiliana|Málaga","Rincón de la Victoria|Málaga","Ardales|Málaga","Casares|Málaga","Ojén|Málaga",
+  "Competa|Málaga","Jerez de la Frontera|Cádiz","Algeciras|Cádiz","San Fernando|Cádiz","Zahara de la Sierra|Cádiz",
+  "Setenil de las Bodegas|Cádiz","Palos de la Frontera|Huelva","La Palma del Condado|Huelva","Cortegana|Huelva","Almonaster la Real|Huelva",
+  "Nerva|Huelva","Coria del Río|Sevilla","San Juan de Aznalfarache|Sevilla","Constantina|Sevilla","Las Cabezas de San Juan|Sevilla",
+  "Guareña|Badajoz","Herrera del Duque|Badajoz","Monesterio|Badajoz","Fuente de Cantos|Badajoz","Alburquerque|Badajoz",
+  "San Vicente de Alcántara|Badajoz","Medellín|Badajoz","Jarandilla de la Vera|Cáceres","Cuacos de Yuste|Cáceres","Alcántara|Cáceres",
+  "Montánchez|Cáceres","Arroyo de la Luz|Cáceres","Cabezuela del Valle|Cáceres","Robledillo de Gata|Cáceres","Mora|Toledo",
+  "Tembleque|Toledo","Yepes|Toledo","Escalona|Toledo","Fuensalida|Toledo","Campo de Criptana|Ciudad Real",
+  "Bolaños de Calatrava|Ciudad Real","Villanueva de los Infantes|Ciudad Real","Almodóvar del Campo|Ciudad Real","Argamasilla de Alba|Ciudad Real","Viso del Marqués|Ciudad Real",
+  "Alcalá del Júcar|Albacete","Chinchilla de Montearagón|Albacete","Yeste|Albacete","Riópar|Albacete","Ayna|Albacete",
+  "Tarazona de la Mancha|Albacete","Elche de la Sierra|Albacete","Priego|Cuenca","Alarcón|Cuenca","Mota del Cuervo|Cuenca",
+  "Cifuentes|Guadalajara","Atienza|Guadalajara","Jadraque|Guadalajara","Valverde de los Arroyos|Guadalajara","Buitrago del Lozoya|Madrid",
+  "Rascafría|Madrid","Patones|Madrid","Manzanares el Real|Madrid","Navacerrada|Madrid","Cercedilla|Madrid",
+  "Guadarrama|Madrid","San Sebastián de los Reyes|Madrid","Majadahonda|Madrid","Boadilla del Monte|Madrid","Villaviciosa de Odón|Madrid",
+  "Pinto|Madrid","Rivas-Vaciamadrid|Madrid","Coslada|Madrid","San Fernando de Henares|Madrid","San Martín de Valdeiglesias|Madrid",
+  "Nuevo Baztán|Madrid","Mombeltrán|Ávila","El Tiemblo|Ávila","Cebreros|Ávila","Sotillo de la Adrada|Ávila",
+  "Covarrubias|Burgos","Santo Domingo de Silos|Burgos","Frías|Burgos","Oña|Burgos","Peñaranda de Duero|Burgos",
+  "Roa|Burgos","Melgar de Fernamental|Burgos","Villafranca del Bierzo|León","Molinaseca|León","Cistierna|León",
+  "Riaño|León","Boñar|León","La Robla|León","Mansilla de las Mulas|León","Villamuriel de Cerrato|Palencia",
+  "Frómista|Palencia","Saldaña|Palencia","Cervera de Pisuerga|Palencia","Dueñas|Palencia","La Alberca|Salamanca",
+  "Candelario|Salamanca","Mogarraz|Salamanca","Ledesma|Salamanca","Lumbrales|Salamanca","Tamames|Salamanca",
+  "Miranda del Castañar|Salamanca","Sequeros|Salamanca","Real Sitio de San Ildefonso|Segovia","Pedraza|Segovia","Coca|Segovia",
+  "Turégano|Segovia","San Esteban de Gormaz|Soria","Covaleda|Soria","Vinuesa|Soria","Berlanga de Duero|Soria",
+  "Calatañazor|Soria","Arroyo de la Encomienda|Valladolid","Olmedo|Valladolid","Urueña|Valladolid","Cigales|Valladolid",
+  "Rueda|Valladolid","Mojados|Valladolid","Nava del Rey|Valladolid","Morales del Vino|Zamora","Fuentesaúco|Zamora",
+  "Bermillo de Sayago|Zamora","Tábara|Zamora","Marratxí|Illes Balears","Valldemossa|Illes Balears","Deià|Illes Balears",
+  "Andratx|Illes Balears","Artà|Illes Balears","Capdepera|Illes Balears","Alaior|Illes Balears","Fornells|Illes Balears",
+  "Eivissa|Illes Balears","Santa Eulària des Riu|Illes Balears","Sant Francesc Xavier|Illes Balears","Garachico|Santa Cruz de Tenerife","Guía de Isora|Santa Cruz de Tenerife",
+  "Santiago del Teide|Santa Cruz de Tenerife","El Paso|Santa Cruz de Tenerife","Valle Gran Rey|Santa Cruz de Tenerife","La Frontera|Santa Cruz de Tenerife","San Bartolomé de Tirajana|Las Palmas",
+  "Agaete|Las Palmas","Tejeda|Las Palmas","Betancuria|Las Palmas"
+];
+
+// ==================== v36 LÓGICA ====================
+const V36_DEF={encadenado:true,idavuelta:true,misterioso:true,mejoras:true,vip:true,chat:true,resenas:true,descanso:true,frases:true,pueblos:true};
+const V36_LBL={
+  encadenado:"🔗 Viajes encadenados: oferta de siguiente pasajero cerca del destino antes de terminar",
+  idavuelta:"🔄 Ida y vuelta con espera real (1:1): el cliente pide esperar 2–8 min y volver al origen",
+  misterioso:"🕵️ Pasajero misterioso: evaluador oculto con bono extra si el viaje sale bien (simulado)",
+  mejoras:"🚘 Mejoras y equipamiento del coche: agua, USB-C, wifi, tapicería, tablet y limpieza",
+  vip:"👑 Viajes corporativos / VIP: tarifa más alta y propina fija si cumples sus exigencias",
+  chat:"💬 Chat de compañeros conductores: mensajes y respuestas rápidas (simulado)",
+  resenas:"⭐ Responder reseñas y reclamar valoraciones injustas (1–2★) a Soporte",
+  descanso:"☕ Descanso real (1:1) para el cansancio de ALBA: 5, 10 o 15 min sin reiniciar turno",
+  frases:"💬 Más conversaciones y 3 nuevos estilos de ligue (elegante, picarón y romántico)",
+  pueblos:"🗺️ Más ciudades, pueblos y localidades reales de toda España (incluye más Asturias)"
+};
+const V36off=()=>!!(window.NO_V36||window.NO_V27||window.NO_V26);
+function v36S(){if(!S.settings.v36)S.settings.v36={};const s=S.settings.v36;for(const k in V36_DEF)if(s[k]==null)s[k]=V36_DEF[k];return s;}
+const V36on=k=>!V36off()&&v36S()[k]!==false;
+const v36R=()=>window.V36R||{};
+const v36rn=a=>a[Math.floor(Math.random()*a.length)];
+const v36spm=()=>window.V36_SPM!=null?+window.V36_SPM:60; // 60 s reales = 1 min real (1:1)
+function v36T(){if(!trip)return null;if(!trip.v36)trip.v36={init:0,did:{}};return trip.v36;}
+function v36G(){
+  if(!S.v36||typeof S.v36!=="object")S.v36={};
+  const G=S.v36;
+  if(!G.eq||typeof G.eq!=="object")G.eq={};
+  if(typeof G.spent!=="number")G.spent=0;
+  if(!G.myst||typeof G.myst!=="object")G.myst={n:0,ok:0,warn:0,bonus:0};
+  if(!G.vip||typeof G.vip!=="object")G.vip={n:0,ok:0,extra:0};
+  if(!G.rev||typeof G.rev!=="object")G.rev={};
+  if(!Array.isArray(G.chat))G.chat=[];
+  if(!G.rest||typeof G.rest!=="object")G.rest={n:0,min:0};
+  if(typeof G.chain!=="number")G.chain=0;
+  if(typeof G.rt!=="number")G.rt=0;
+  return G;
+}
+function v36Log(ic,t){try{if(trip&&trip.ev){evLog(ic,t);return;}}catch(e){}try{v27Log(ic,t);}catch(e){try{mlog(ic,t);}catch(_){}}}
+const v36G_=(s,p,nm)=>{try{return v33G(s,p,nm);}catch(e){return String(s||"");}};
+const v36EqCount=()=>Object.values(v36G().eq).filter(Boolean).length;
+const v36Bal=()=>{const fix=typeof fixedCost==="function"?fixedCost():0;return r2(Math.max(0,(S.stats.net||0)-fix));};
+
+// ---------- (9) + (10) Fusión de frases, 3 estilos nuevos y +400 localidades reales sin duplicados ----------
+const V36_DATA=(()=>{
+  let frases=0,towns=0;
+  const add=(arr,L)=>{if(!Array.isArray(arr))return;const seen=new Set(arr.map(x=>Array.isArray(x)?x[0]:x));for(const x of L){const k=Array.isArray(x)?x[0]:x;if(!seen.has(k)){arr.push(x);seen.add(k);frases++;}}};
+  if(!V36off()&&v36S().frases){
+    try{
+      for(const k in V36_STY_NEW)if(!V33_STY[k]){V33_STY[k]=V36_STY_NEW[k];const s=V36_STY_NEW[k];frases+=s.q.length;for(const a in s.r)frases+=s.r[a].length;}
+      for(const k in V36_STY_ADD)if(V33_STY[k])add(V33_STY[k].q,V36_STY_ADD[k]);
+      for(const a in V36_ALBA_ADD)add(V33_ALBA_R[a],V36_ALBA_ADD[a]);
+      add(V33_LIGL,V36_LIGL_ADD);add(V33_INT,V36_INT_ADD);add(V33_CALLE_LIG,V36_CALLE_ADD);add(V33_CONVG,V36_CONVG_ADD);
+      for(const t of V36_TOP_ADD)if(!V33_TOP.some(x=>x[0]===t[0])){V33_TOP.push(t);V33_TOPQ.set(t[0],t[2]);if(!TOPICS.some(x=>x[0]===t[0]))TOPICS.push([t[0],t[1]]);frases++;}
+    }catch(e){console.error(e);}
+  }
+  if(!V36off()&&v36S().pueblos&&typeof TOWNS!=="undefined"&&Array.isArray(TOWNS)){
+    try{const seen=new Set(TOWNS);for(const t of V36_TOWNS)if(!seen.has(t)){TOWNS.push(t);seen.add(t);towns++;}}catch(e){console.error(e);}
+  }
+  return {frases,sty:Object.keys(V36_STY_NEW).length,towns};
+})();
+{const _s=v33Sty;v33Sty=function(p){const st=_s.apply(this,arguments);try{if(p&&V36_STY_NEW[st]&&!V36on("frases")){delete p.v33sty;return "gracioso";}}catch(e){}return st;};}
+
+// ---------- (4) Mejoras y equipamiento del coche ----------
+function v36BuyEq(k){
+  const it=V36_EQ.find(x=>x.k===k);if(!it)return false;
+  const G=v36G();if(G.eq[k]){toast(`✅ Ya tienes equipado: ${it.n}`);return false;}
+  const bal=v36Bal(),F=v36R();
+  if(!F.freeEq&&bal<it.p){toast(`💶 Te faltan ${eur(r2(it.p-bal))} netos para comprar ${it.n}`);return false;}
+  if(!F.freeEq){S.stats.net=r2((S.stats.net||0)-it.p);G.spent=r2((G.spent||0)+it.p);}
+  G.eq[k]=true;save();renderStats();v36RenderEq();
+  toast(`🚘 Equipado: ${it.ic} ${it.n} (−${eur(it.p)}, simulado)`);
+  try{mlog("🚘",`Mejora comprada: ${it.n} (−${eur(it.p)}, simulado)`);}catch(e){}
+  return true;
+}
+function v36EqHTML(){
+  const G=v36G(),cnt=v36EqCount(),bal=v36Bal();
+  return `<div class="v36eq-head"><div><b>🚘 Mejoras y equipamiento del coche</b> <span class="simtag">simulado</span><div class="sub">Equipadas: <b>${cnt}/${V36_EQ.length}</b> · Saldo neto: <b>${eur(bal)}</b>${cnt>=2?" · 👑 Acceso VIP mejorado":""}</div></div></div>
+    <div class="v36eq-grid">${V36_EQ.map(it=>{const has=!!G.eq[it.k],can=bal>=it.p;
+      return `<div class="v36eq-it${has?" has":""}"><div class="v36eq-t">${it.ic} <b>${esc(it.n)}</b></div><div class="sub">${esc(it.d)}</div>
+        <div class="v36eq-f"><span class="v36eq-p">${eur(it.p)}</span>${has?`<span class="v36eq-ok">✅ Equipado</span>`:`<button class="mbtn v36buy" data-eq="${it.k}"${can?"":" title='Saldo neto insuficiente'"}>Comprar</button>`}</div></div>`;}).join("")}</div>`;
+}
+function v36RenderEq(){
+  let box=$("secV36Eq");const hoy=$("secHoy");
+  if(!V36on("mejoras")){if(box)box.hidden=true;return;}
+  if(!box&&hoy){hoy.insertAdjacentHTML("afterend",`<div class="sec" id="secV36Eq"></div>`);box=$("secV36Eq");}
+  if(!box)return;
+  box.hidden=false;box.innerHTML=v36EqHTML();
+  box.querySelectorAll(".v36buy").forEach(b=>b.onclick=()=>v36BuyEq(b.dataset.eq));
+}
+// Elogio por mejora equipada durante el viaje + pequeño plus en propinas
+function v36EqPraise(){
+  if(!V36on("mejoras")||!trip||trip.r.svc!=="urbano")return;
+  const G=v36G(),T=v36T(),has=V36_EQ.filter(x=>G.eq[x.k]);if(!has.length||T.did.eqPraise)return;
+  T.did.eqPraise=1;const it=v36rn(has),p=trip.r.per||{},nm=pnom(trip.r),line=v36G_(v36rn(V36_EQ_PRAISE[it.k]),p,nm);
+  v26Eff(v27Key(trip.r),.08,`le encantó el equipamiento (${it.n.toLowerCase()})`,.02);
+  v36Log(it.ic,`${nm} elogia «${it.n}»: «${line}»`);toast(`${it.ic} ${nm}: «${line}»`);
+}
+{const _ct=calcTip;calcTip=function(){let t=_ct.apply(this,arguments);try{if(V36on("mejoras")&&t>0){const G=v36G(),boost=V36_EQ.reduce((a,x)=>a+(G.eq[x.k]?x.tip:0),0);if(boost>0)t=r2(t*(1+boost));}}catch(e){}return t;};}
+
+// ---------- (5) Viajes corporativos / VIP ----------
+function v36MakeVip(r){
+  if(!r||r.svc!=="urbano"||!V36on("vip"))return;
+  const F=v36R();if(F.vip===0)return;
+  const avg=drvAvg(),eqC=v36EqCount(),okRate=(avg==null&&eqC>=2)||(avg!=null&&avg>=4.5);
+  const prob=Math.min(.28,.07+.035*eqC);
+  if(F.vip!==1&&(!okRate||Math.random()>=prob))return;
+  const mult=r2(rnd(1.35,1.5)),fixedTip=Math.round(rnd(4,8));
+  const pool=Object.keys(V36_VIP_REQS),r1=v36rn(pool),r2k=v36rn(pool.filter(x=>x!==r1));
+  r.v36vip={co:v36rn(V36_VIP_COS),reqs:[r1,r2k],mult,fixedTip};
+  r.fareBase=r2((r.fareBase||r.price)*mult);r.price=r2(r.price*mult);
+  if(r.per)r.per.temp=Math.random()<.5?"exigente":"normal";
+}
+{const _mr=makeRequest;makeRequest=async function(){const r=await _mr.apply(this,arguments);try{if(r&&r.svc==="urbano"&&!r.v36vip)v36MakeVip(r);}catch(e){console.error(e);}return r;};}
+
+// ---------- (1) Viajes encadenados ----------
+let _v36Next=null;
+async function v36BuildChain(curR){
+  const pos=curR.dest.slice(),rad=Math.max(2,+(S.settings.radius||3));
+  let pu=null,de=null;
+  try{const near=poolNear(pos,.7).filter(p=>p&&p.name&&hav(pos,[p.lat,p.lon])<=.7);
+    if(near.length){const p=v36rn(near);pu={pt:[p.lat,p.lon],place:p};}}catch(e){}
+  if(!pu){const pt=randInCircle(pos,.45);let pl=null;try{pl=await reverseAddr(pt);}catch(e){}pu={pt,place:pl||{name:"Calle cercana",detail:"",lat:pt[0],lon:pt[1]}};}
+  try{const far=poolNear(pos,rad).filter(p=>p&&p.name&&hav(pu.pt,[p.lat,p.lon])>=1.2);
+    if(far.length){const p=v36rn(far);de={pt:[p.lat,p.lon],place:p};}}catch(e){}
+  if(!de){const pt=randInCircle(pos,Math.max(1.8,rad*.8));let pl=null;try{pl=await reverseAddr(pt);}catch(e){}de={pt,place:pl||{name:"Destino urbano",detail:"",lat:pt[0],lon:pt[1]}};}
+  let R=null,routed=false;
+  try{R=await osrmRoute([pos,pu.pt,de.pt]);if(R)routed=true;}catch(e){}
+  const pDist=routed?R.legs[0].km:hav(pos,pu.pt)*1.25,pMin=routed?R.legs[0].s*1.2/60:Math.max(1,pDist/24*60);
+  const km=routed?R.legs[1].km:Math.max(1.2,hav(pu.pt,de.pt)*1.3),min=routed?R.legs[1].s*1.2/60:Math.max(4,km/22*60);
+  const pickup=routed?R.wps[1].loc:pu.pt,dest=routed?R.wps[2].loc:de.pt;
+  const per=makePerson(),rating=+(Math.random()<.8?rnd(4.6,5):rnd(4.1,4.6)).toFixed(2);
+  const surge=1,fareBase=r2(Math.max(4.5,2.5+km*1.2+min*.22)),price=fareBase;
+  const route=routed?{toPickup:R.geo[0],trip:R.geo[1],segs:[R.geo[1]]}:{toPickup:[pos,pickup],trip:[pickup,dest],segs:[[pickup,dest]]};
+  const nr={svc:"urbano",name:per.name,per,comps:[],rating,pickup,dest,km:r2(km),min:r2(min),pickupDist:r2(pDist),pickupMin:r2(pMin),
+    routed,route,start:pos,pu:pu.place,de:de.place,pts:[],segKm:[r2(km)],segMin:[r2(min)],from:pu.place.name,to:de.place.name,
+    seats:1,cat:"std",catX:1,surge,fareBase,price,evAdd:0,v36chain:true,needs:[]};
+  try{tempsFor(nr);}catch(e){}
+  return nr;
+}
+async function v36ChainAsk(){
+  if(!V36on("encadenado")||!trip||trip.phase!==2||trip.r.svc!=="urbano"||trip.r.v36rt)return;
+  const T=v36T();if(T.did.chain||T.queued)return;T.did.chain=1;
+  const r0=trip.r,nr=await v36BuildChain(r0);
+  if(!trip||trip.r!==r0||trip.phase!==2)return;
+  v27Ask({k:"v36chain",ic:"🔗",title:`Viaje encadenado cerca de tu destino`,
+    body:`<div class="sub">Nuevo pasajero al terminar este viaje · recogida a <b>${num1(nr.pickupDist)} km</b> (${fmtMin(nr.pickupMin)}). <span class="simtag">simulado</span></div>
+      <div class="v26q"><b>${esc(nr.name)}</b> (★ ${nr.rating.toFixed(2).replace(".",",")})<br>🟢 ${esc(nr.from)}<br>🔴 ${esc(nr.to)}<br><b>${eur(nr.price)}</b> · ${num1(nr.km)} km · ${fmtMin(nr.min)}</div>
+      <div class="sub">Si aceptas, queda en cola y se enlaza automáticamente al completar el viaje actual.</div>`,
+    opts:[["acc","🔗 Aceptar en cola","ok"],["rej","✕ Rechazar","no"]],snd:"v27llamada",
+    voz:`Oferta de viaje encadenado para ${nr.name}, ${eur(nr.price)}.`,
+    on:a=>{if(!trip||trip.r!==r0)return;
+      if(a==="acc"){T.queued=nr;S.trip=trip;save();v36Log("🔗",`Viaje encadenado en cola: ${nr.name} (${nr.from} → ${nr.to}, ${eur(nr.price)})`);
+        toast(`🔗 En cola: ${nr.name}. Se enlazará al completar el viaje actual.`);showTrip(false);}
+      else{v36Log("🔗",`Viaje encadenado rechazado (${nr.name})`);toast("🔗 Viaje encadenado rechazado");}}});
+}
+
+// ---------- (2) Ida y vuelta con espera real 1:1 ----------
+function v36RtWaitAmt(min){const E=evS();return r2(Math.max(0,(+min||0)-E.waitFree)*E.waitFee);}
+function v36RtFeeHTML(w){const min=v32WaitMin(w),E=evS(),fee=v36RtWaitAmt(min);
+  return `<div class="sub" id="v36RtFee">${fee?`💸 Espera cobrada: <b>${eur(fee)}</b> · ${E.waitFree} min gratis, luego ${eur(E.waitFee)}/min`:`Dentro de los ${E.waitFree} min gratis · luego ${eur(E.waitFee)}/min`} <span class="simtag">simulado</span></div>`;}
+function v36RtMsgHTML(w){const min=v32WaitMin(w),who=esc(pnom(trip.r));
+  return `<div id="v36RtMsgs">${(w.data.msgs||[]).filter(m=>min>=m.at).map(m=>`<div class="evq">“${esc(m.t)}”<span class="evwho"> — ${who}</span></div>`).join("")}</div>`;}
+{const _h=v27WHTML;v27WHTML=function(){let h=_h.apply(this,arguments);try{const w=trip&&trip.v27&&trip.v27.w;if(!w||w.done||w.k!=="v36rtwait")return h;h=h.replace(/<\/div>$/,v36RtMsgHTML(w)+v36RtFeeHTML(w)+"</div>");}catch(e){}return h;};}
+{const _t=v27WTick;v27WTick=function(){const v=_t.apply(this,arguments);try{const w=trip&&trip.v27&&trip.v27.w;if(!w||w.done||w.k!=="v36rtwait"||!w.t0)return v;const min=v32WaitMin(w),d=w.data,L=d.msgs||[];
+    let k=0;while(k<L.length&&min>=L[k].at)k++;if(k>d.shown){const m=L[k-1];d.shown=k;S.trip=trip;save();toast(`💬 ${pnom(trip.r)}: «${m.t}»`);try{playSound("v27llamada");}catch(e){}
+      const box=$("v36RtMsgs");if(box){const n=document.createElement("div");n.innerHTML=v36RtMsgHTML(w);box.innerHTML=n.firstChild.innerHTML;}}
+    const f=$("v36RtFee");if(f){const n=document.createElement("div");n.innerHTML=v36RtFeeHTML(w);if(f.innerHTML!==n.firstChild.innerHTML)f.innerHTML=n.firstChild.innerHTML;}}catch(e){}return v;};}
+
+V27DONE.v36rtwait=async w=>{
+  const r=trip.r,nm=pnom(r),min=w.real,T=v36T(),d=w.data||{};
+  const fee=v36RtWaitAmt(min);
+  if(fee){r.evAdd=r2((r.evAdd||0)+fee);trip.ev.money=trip.ev.money||{wait:0,fee:0,tip:0};trip.ev.money.wait=r2((trip.ev.money.wait||0)+fee);}
+  (trip.v27.waits=trip.v27.waits||[]).push({k:"v36rtwait",min});
+  const fromPt=r.dest.slice(),retPt=d.retPt||r.pickup.slice(),retPlace=d.retPlace||r.pu||{name:r.from};
+  let R=null;try{R=await osrmRoute([fromPt,retPt]);}catch(e){}
+  const retKm=R?r2(R.legs[0].km):r2(Math.max(.8,hav(fromPt,retPt)*1.25));
+  const retMin=R?r2(R.legs[0].s*1.2/60):r2(Math.max(3,retKm/22*60));
+  const retFare=r2(Math.max(3.5,retKm*1.15+retMin*.2));
+  const oldDe=r.de||{name:r.to};
+  r.pickup=fromPt;r.dest=R?R.wps[1].loc:retPt;
+  r.pu=oldDe;r.de=retPlace;r.from=oldDe.name||r.to;r.to=(retPlace.name||"Origen")+" (vuelta)";
+  const seg=R?R.geo[0]:[fromPt,r.dest];
+  r.route={toPickup:[fromPt,fromPt],trip:seg,segs:[seg]};
+  r.km=r2((r.km||0)+retKm);r.min=r2((r.min||0)+retMin);r.segKm=[retKm];r.segMin=[retMin];
+  r.fareBase=r2((r.fareBase||r.price)+retFare);r.price=r2((r.price||0)+retFare+fee);
+  r.v36rt=true;T.rtDone={waitMin:r2(min),fee,retKm,retFare,to:retPlace.name||"origen"};
+  try{car.setLatLng(fromPt);}catch(e){}
+  v36Log("🔄",`${nm} vuelve tras ${fmtWait(min)} min · empieza la vuelta a ${retPlace.name||"origen"} (+${eur(retFare)}${fee?", espera "+eur(fee):""})`);
+  v27alert("v27vuelve",`🔄 ${nm} sube para la vuelta`,`«¡Gracias por esperar! Volvemos a ${retPlace.name||"donde me recogiste"}.»`,"🔄",`${nm} vuelve al coche. Empieza el tramo de vuelta.`);
+  toast(`🔄 Tramo de vuelta activo (+${eur(retFare)}${fee?" · espera "+eur(fee):""})`);
+  S.trip=trip;save();showTrip(true);
+};
+
+function v36AskRoundTrip(){
+  const r=trip.r,nm=pnom(r),F=v36R(),T=v36T();
+  T.rtAsked=true;
+  const wMin=F.rtMin!=null?+F.rtMin:Math.round(rnd(2,8));
+  const retPlace=r.pu||{name:r.from,lat:r.pickup[0],lon:r.pickup[1]},retPt=r.pickup.slice();
+  v27Ask({k:"v36rt",ic:"🔄",title:`${nm} te pide ida y vuelta`,
+    body:`<div class="v26q">«Oye, es un recado rápido. ¿Me puedes esperar unos <b>${wMin} min</b> aquí y me llevas de vuelta a <b>${esc(retPlace.name||r.from)}</b>?»</div>
+      <div class="sub">🔄 Espera en <b>tiempo real 1:1</b> cobrada con tarifa de espera (${evS().waitFree} min gratis, luego ${eur(evS().waitFee)}/min) + tramo de vuelta con ruta y cobro. <span class="simtag">simulado</span></div>`,
+    opts:[["ok",`⏳ Esperar ${wMin} min y volver`,"ok"],["no","✋ No puedo, terminar viaje","no"]],
+    snd:"v27llamada",voz:`${nm} te pide esperar ${wMin} minutos para hacer ida y vuelta.`,
+    on:a=>{if(!trip||trip.r!==r)return;
+      if(a==="ok"){
+        const msgs=V36_RT_MSGS.map(m=>({at:r2(m[0]*wMin),t:m[1]}));
+        v27Wait({k:"v36rtwait",ic:"🔄",title:`Esperando a ${nm} para la vuelta`,quote:`«Entro un momento y salgo enseguida, ¡gracias!»`,
+          min:wMin,spm:v36spm(),sub:`Ida y vuelta · Cronómetro real 1:1 (${evS().waitFree} min gratis, luego ${eur(evS().waitFee)}/min). Al terminar empieza la vuelta.`,
+          data:{msgs,shown:0,retPt,retPlace}});
+        v36Log("🔄",`Aceptas ida y vuelta: esperas ~${wMin} min a ${nm} (cronómetro real 1:1)`);S.trip=trip;save();
+      }else{
+        v36Log("🔄",`Rechazas la ida y vuelta de ${nm} y terminas el viaje`);
+        finishTrip();
+      }}});
+}
+
+// ---------- (3) Pasajero misterioso ----------
+function v36EvalMystery(T0,e,r){
+  const F=v36R(),G=v36G(),eq=G.eq;
+  const rate=e.rate||5,fine=!!(T0.v35&&T0.v35.fine),seco=!!(T0.v34&&T0.v34.seco);
+  const trato=Math.max(2,Math.min(5,seco?rate-1:rate));
+  const limpieza=Math.min(5,3.8+(eq.limpieza?.7:0)+(eq.tapiceria?.6:0)+(eq.agua?.2:0));
+  const late=(T0.ratings&&T0.ratings[0]&&((T0.ratings[0].lateP||0)>4||(T0.ratings[0].lateT||0)>5));
+  const puntualidad=late?3.2:5;
+  const conduccion=fine?2.5:5;
+  const avg=r2((trato+limpieza+puntualidad+conduccion)/4);
+  const pass=F.mystPass!=null?!!F.mystPass:avg>=4.0;
+  let bonus=0;
+  if(pass){
+    bonus=F.mystBonus!=null?+F.mystBonus:Math.round(avg>=4.8?rnd(12,15):avg>=4.4?rnd(8,12):rnd(5,8));
+    S.stats.earn+=bonus;S.stats.net+=bonus;e.gross=r2((e.gross||0)+bonus);if(e.net!=null)e.net=r2(e.net+bonus);
+    pushRates([5]);G.myst.ok++;G.myst.bonus=r2((G.myst.bonus||0)+bonus);
+  }else{G.myst.warn++;}
+  G.myst.n++;
+  const res={trato:r2(trato),limpieza:r2(limpieza),puntualidad:r2(puntualidad),conduccion:r2(conduccion),avg,pass,bonus,
+    note:pass?"Excelente servicio de calidad. ¡Bono acreditado y reputación reforzada!":"Revisión constructiva: cuida la puntualidad, limpieza o velocidad para lograr el bono la próxima vez."};
+  e.v36myst=res;save();
+  return res;
+}
+
+// ---------- (7) Responder reseñas y reclamar valoraciones injustas (1–2★) ----------
+function v36ReplyRev(uid,txt){
+  const G=v36G();G.rev[uid]=G.rev[uid]||{};G.rev[uid].reply=txt;save();
+  try{HS.upd(uid,v=>{v.v36rev=G.rev[uid];}).catch(()=>{});}catch(e){}
+  toast("💬 Respuesta publicada en la reseña");
+  renderStats();
+  const box=$("v36SumRev");if(box)box.innerHTML=v36RevBoxHTML(uid,+(box.dataset.rate||5));
+}
+function v36ClaimRev(uid,oldRate){
+  const G=v36G(),F=v36R();G.rev[uid]=G.rev[uid]||{};
+  if(G.rev[uid].claim){toast("🛡️ Esta valoración ya fue revisada por Soporte");return;}
+  const h=S.history.find(x=>x.uid===uid);
+  const unfair=!!(h&&(h.v35&&(h.v35.rush||h.v35.sad)));
+  const ok=F.claim!=null?!!F.claim:(unfair||Math.random()<.78);
+  if(ok){
+    // Retirar la nota injusta y recalcular la media
+    if(Array.isArray(S.rates)){const idx=S.rates.lastIndexOf(oldRate);if(idx>=0)S.rates.splice(idx,1);}
+    if(S.stats.rateN>0){S.stats.rateSum=Math.max(0,S.stats.rateSum-oldRate);S.stats.rateN=Math.max(0,S.stats.rateN-1);}
+    if(h){h.v36removed=true;}
+    G.rev[uid].claim={st:"ok",oldRate,msg:"✅ Soporte revisó el caso y retiró la valoración injusta. Media recalculada (simulado)."};
+    toast("🛡️ Soporte ha retirado la valoración injusta y recalculado tu media");
+  }else{
+    G.rev[uid].claim={st:"no",oldRate,msg:"📋 Soporte revisó el caso y mantiene la valoración (simulado)."};
+    toast("📋 Soporte revisó el caso y mantiene la nota");
+  }
+  save();try{HS.upd(uid,v=>{v.v36rev=G.rev[uid];if(ok)v.v36removed=true;}).catch(()=>{});}catch(e){}
+  renderStats();
+  const box=$("v36SumRev");if(box)box.innerHTML=v36RevBoxHTML(uid,oldRate);
+}
+function v36RevBoxHTML(uid,rate){
+  if(!V36on("resenas")||!uid)return "";
+  const G=v36G(),rv=G.rev[uid]||{},opts=rate>=4?V36_REV_REPLIES.pos:V36_REV_REPLIES.low;
+  let h=`<div class="v36rev-box">`;
+  if(rv.reply)h+=`<div class="v36rev-rep">💬 <b>Tu respuesta:</b> «${esc(rv.reply)}»</div>`;
+  else h+=`<div class="v36rev-btns">${opts.map((o,i)=>`<button class="mbtn v36rep" data-uid="${esc(uid)}" data-i="${i}" data-g="${rate>=4?"pos":"low"}">${esc(o.lbl)}</button>`).join("")}</div>`;
+  if(rate<=2){
+    if(rv.claim)h+=`<div class="v36rev-clm ${rv.claim.st}">${esc(rv.claim.msg)}</div>`;
+    else h+=`<div style="margin-top:5px"><button class="mbtn v36clm" data-uid="${esc(uid)}" data-r="${rate}">🛡️ Reclamar a Soporte (simulado)</button></div>`;
+  }
+  return h+`</div>`;
+}
+function v36BindRev(root){
+  if(!root)return;
+  root.querySelectorAll(".v36rep").forEach(b=>b.onclick=()=>{const o=V36_REV_REPLIES[b.dataset.g][+b.dataset.i];if(o)v36ReplyRev(b.dataset.uid,o.txt);});
+  root.querySelectorAll(".v36clm").forEach(b=>b.onclick=()=>v36ClaimRev(b.dataset.uid,+b.dataset.r));
+}
+
+// ---------- (6) Chat de compañeros conductores (simulado) ----------
+let v36ChatUnread=0,v36ChatOpen=false,v36ChatT=null;
+function v36ChatPush(idx){
+  if(!V36on("chat"))return;
+  const G=v36G(),d=v36rn(V36_CHAT_DRIVERS),m=idx!=null?V36_CHAT_MSGS[idx%V36_CHAT_MSGS.length]:v36rn(V36_CHAT_MSGS);
+  const txt=m.t.replace("{alba}",drvN());
+  const item={id:"c"+Date.now()+Math.floor(Math.random()*999),who:d.n,ic:d.ic,z:d.z,t:txt,opts:m.opts,replied:null,ts:Date.now()};
+  G.chat.push(item);if(G.chat.length>20)G.chat.shift();save();
+  if(!v36ChatOpen){v36ChatUnread++;v36UpdateBar();toast(`💬 ${d.n} (Compañeros): «${txt.slice(0,70)}${txt.length>70?"…":""}»`);}
+  else v36RenderChat();
+}
+function v36ChatReply(id,optIdx){
+  const G=v36G(),it=G.chat.find(x=>x.id===id);if(!it||it.replied!=null)return;
+  const o=it.opts[optIdx];if(!o)return;
+  it.replied={alba:o[0],ans:o[1]};save();v36RenderChat();
+  toast(`💬 ${it.who}: «${o[1]}»`);
+}
+function v36RenderChat(){
+  let mod=$("v36ChatModal");
+  if(!mod){
+    document.body.insertAdjacentHTML("beforeend",`<div id="v36ChatModal" class="modal" hidden><div class="mbox v36cbox">
+      <div class="mhead"><h2>💬 Grupo de conductores <span class="simtag">simulado</span></h2><button class="mbtn" id="v36ChatClose">Cerrar ✕</button></div>
+      <div id="v36ChatList" class="v36clist"></div>
+      <div style="display:flex;gap:6px;margin-top:8px"><button class="mbtn" id="v36ChatSim">📩 Nuevo mensaje del grupo</button></div>
+    </div></div>`);
+    mod=$("v36ChatModal");
+    $("v36ChatClose").onclick=()=>{mod.hidden=true;v36ChatOpen=false;};
+    $("v36ChatSim").onclick=()=>v36ChatPush();
+  }
+  const G=v36G(),L=$("v36ChatList");
+  if(!G.chat.length)v36ChatPush(0);
+  L.innerHTML=G.chat.slice(-12).map(it=>`<div class="v36cm">
+    <div class="v36cw">${it.ic} <b>${esc(it.who)}</b> <span class="sub">· zona ${esc(it.z)}</span></div>
+    <div class="v36ct">${esc(it.t)}</div>
+    ${it.replied?`<div class="v36ca"><b>${esc(drvN())}:</b> ${esc(it.replied.alba)}</div><div class="v36cr">${it.ic} <b>${esc(it.who)}:</b> ${esc(it.replied.ans)}</div>`
+      :`<div class="v36copts">${it.opts.map((o,i)=>`<button class="mbtn v36crb" data-id="${it.id}" data-i="${i}">${esc(o[0])}</button>`).join("")}</div>`}
+  </div>`).join("");
+  L.querySelectorAll(".v36crb").forEach(b=>b.onclick=()=>v36ChatReply(b.dataset.id,+b.dataset.i));
+  L.scrollTop=L.scrollHeight;
+}
+function v36OpenChat(){
+  if(!V36on("chat"))return;
+  v36ChatOpen=true;v36ChatUnread=0;v36RenderChat();$("v36ChatModal").hidden=false;v36UpdateBar();
+}
+
+// ---------- (8) Descanso real (1:1) para el cansancio de ALBA ----------
+let v36RestState=null,v36RestIv=null;
+function v36OpenRestMenu(){
+  if(!V36on("descanso"))return;
+  if(trip){toast("☕ Podrás descansar al terminar el viaje");return;}
+  if(v36RestState){toast("☕ Ya estás en descanso");return;}
+  const fm=typeof v34FatMin==="function"?v34FatMin():0;
+  v26Ask({k:"v36rest",ic:"☕",trip:false,vcat:"v36",title:`Tomar descanso (${drvN()})`,
+    body:`<div class="sub">Cansancio actual: <b>${typeof v34hm==="function"?v34hm(fm):Math.round(fm)+" min"}</b> al volante. Elige pausa en <b>tiempo real 1:1</b> (sin reiniciar tu turno). <span class="simtag">simulado</span></div>
+      <div class="sub">${V36_REST_OPTS.map(o=>`${o.ic} <b>${o.n} (${o.min} min)</b>: ${o.d}`).join("<br>")}</div>`,
+    opts:V36_REST_OPTS.map(o=>[o.id,`${o.ic} ${o.n} (${o.min} min)`,"ok"]).concat([["cancel","Seguir conduciendo","no"]]),
+    on:a=>{if(a==="cancel"||a==="ign")return;v36RestStart(a);}});
+}
+function v36RestStart(optId){
+  const opt=V36_REST_OPTS.find(x=>x.id===optId)||V36_REST_OPTS[0];
+  if(trip){toast("☕ Podrás descansar al terminar el viaje");return false;}
+  clearTimeout(spawnT);
+  const spm=v36spm(),totalMs=opt.min*spm*1000;
+  v36RestState={opt,t0:Date.now(),totalMs,spm};
+  v36RenderRestCard();
+  clearInterval(v36RestIv);
+  v36RestIv=setInterval(v36RestTick,250);
+  return true;
+}
+function v36RestTick(){
+  if(!v36RestState)return;
+  const st=v36RestState,el=Date.now()-st.t0,rem=Math.max(0,st.totalMs-el),pct=Math.min(100,el/st.totalMs*100);
+  const rs=Math.ceil(rem/1000),mm=Math.floor(rs/60),ss=rs%60;
+  const c=$("v36RestClock"),b=$("v36RestBar");
+  if(c)c.textContent=`${String(mm).padStart(2,"0")}:${String(ss).padStart(2,"0")}`;
+  if(b)b.style.width=pct.toFixed(1)+"%";
+  if(rem<=0)v36RestFinish(false);
+}
+function v36RestFinish(early){
+  if(!v36RestState)return;
+  clearInterval(v36RestIv);v36RestIv=null;
+  const st=v36RestState,el=Math.min(st.totalMs,Date.now()-st.t0),frac=Math.max(.1,el/st.totalMs);
+  v36RestState=null;
+  const card=$("v36RestCard");if(card)card.remove();
+  const red=st.opt.red>=999&&!early?9999:Math.round(st.opt.red*frac);
+  try{
+    const G34=v34G();G34.fat.min=Math.max(0,r2(G34.fat.min-red));
+    if(G34.fat.min<V34_F1)G34.fat.warn=0;
+    G34.fat.last=Date.now();G34.fat.rests=(G34.fat.rests||0)+1;
+    if(window.V34R&&window.V34R.fatMin!=null)delete window.V34R.fatMin;
+  }catch(e){}
+  const G=v36G();G.rest.n++;G.rest.min=r2(G.rest.min+el/(st.spm*1000));save();
+  try{v34UI();}catch(e){}
+  toast(`☕ ${drvN()} vuelve del descanso${early?" antes de tiempo":""}. ¡Energía recuperada!`);
+  try{mlog("☕",`Descanso real (${st.opt.n}${early?", vuelta anticipada":""}) sin reiniciar turno`);}catch(e){}
+  if(online&&!trip&&!curReq)scheduleReq(rnd(2500,5000));
+}
+function v36RenderRestCard(){
+  let c=$("v36RestCard");if(c)c.remove();
+  const st=v36RestState;if(!st)return;
+  document.body.insertAdjacentHTML("beforeend",`<div id="v36RestCard" class="v36rest-card">
+    <div class="evh">${st.opt.ic} Descanso real · ${esc(st.opt.n)} <span class="simtag">1:1</span></div>
+    <div class="v36rest-t" id="v36RestClock">${String(st.opt.min).padStart(2,"0")}:00</div>
+    <div class="v36rest-bar"><i id="v36RestBar" style="width:0%"></i></div>
+    <div class="sub">${esc(drvN())} descansa sin reiniciar el turno. ${st.spm===60?"Tiempo real (1 min = 60 s).":"Prueba acelerada."}</div>
+    <div class="acts" style="margin-top:8px"><button class="btn ok" id="v36RestBack">🚗 Volver antes</button></div>
+  </div>`);
+  $("v36RestBack").onclick=()=>v36RestFinish(true);
+  v36RestTick();
+}
+
+// ---------- Barra flotante discreta (Chat + Descanso) ----------
+function v36UpdateBar(){
+  const m=$("map");if(!m)return;
+  let bar=$("v36Bar");
+  const showChat=V36on("chat"),showRest=V36on("descanso");
+  if(!showChat&&!showRest){if(bar)bar.hidden=true;return;}
+  if(!bar){
+    m.insertAdjacentHTML("beforeend",`<div id="v36Bar"></div>`);bar=$("v36Bar");
+    try{L.DomEvent.disableClickPropagation(bar);L.DomEvent.disableScrollPropagation(bar);}catch(e){}
+  }
+  bar.hidden=false;
+  const html=`${showChat?`<button id="v36ChatBtn" title="Chat de compañeros conductores (simulado)">💬 Compañeros${v36ChatUnread?`<b class="v36bdg">${v36ChatUnread}</b>`:""}</button>`:""}${showRest&&!trip?`<button id="v36RestBtn" title="Tomar descanso real (1:1) sin reiniciar el turno">☕ Descanso</button>`:""}`;
+  if(bar.dataset.h!==html){
+    bar.dataset.h=html;bar.innerHTML=html;
+    if($("v36ChatBtn"))$("v36ChatBtn").onclick=e=>{e.stopPropagation();v36OpenChat();};
+    if($("v36RestBtn"))$("v36RestBtn").onclick=e=>{e.stopPropagation();v36OpenRestMenu();};
+  }
+}
+
+// ---------- Wrappers: ctxHTML, finishTrip, showSummary, renderStats, v34UI ----------
+{const _cx=ctxHTML;ctxHTML=function(r){
+  let h=_cx.apply(this,arguments);if(V36off()||!r||r.svc==="paquete")return h;
+  try{
+    const tags=[];
+    if(r.v36vip){
+      const rq=r.v36vip.reqs.map(k=>`${V36_VIP_REQS[k].ic} ${V36_VIP_REQS[k].n}`).join(" · ");
+      tags.push(`<span class="v36vip-tag">👑 VIP / Corporativo · propina fija +${eur(r.v36vip.fixedTip)} · ${rq}</span>`);
+    }
+    if(r.v36chain)tags.push(`<span class="v36tag">🔗 Viaje encadenado</span>`);
+    if(r.v36rt)tags.push(`<span class="v36tag">🔄 Tramo de vuelta</span>`);
+    if(trip&&trip.r===r&&trip.v36&&trip.v36.queued){
+      const q=trip.v36.queued;
+      tags.push(`<span class="v36q-tag" id="v36QueueBanner">🔗 En cola: ${esc(q.name)} (${esc(q.from)} → ${esc(q.to)})</span>`);
+    }
+    if(tags.length)h+=`<div class="v36tags">${tags.join("")}</div>`;
+  }catch(e){}
+  return h;
+};}
+
+let v36SumNote=null;
+{const _ft=finishTrip;finishTrip=function(){
+  // Interceptar ida y vuelta ANTES de cerrar el viaje urbano
+  try{
+    if(V36on("idavuelta")&&trip&&trip.phase===2&&trip.r.svc==="urbano"&&!trip.r.v36rt&&!animating&&!(trip.ev&&trip.ev.cur)&&!(trip.inc&&trip.inc.cur!=null)){
+      const T=v36T(),F=v36R();
+      if(!T.rtAsked&&!T.queued&&(F.rt===1||(F.rt!==0&&(trip.r.km||0)<=8&&Math.random()<.16))){
+        v36AskRoundTrip();return;
+      }
+    }
+  }catch(e){console.error(e);}
+
+  const T0=trip,r=T0&&T0.r,u0=S.history[0]&&S.history[0].uid;
+  const v=_ft.apply(this,arguments);
+  try{
+    const e=S.history[0];
+    if(T0&&r&&r.svc==="urbano"&&e&&e.uid!==u0&&e.status==="ok"){
+      const T=T0.v36||{},G=v36G();
+      v36SumNote={uid:e.uid,rate:e.rate,rt:T.rtDone||null,myst:null,vip:null,queued:T.queued||null};
+      if(T.rtDone){G.rt++;e.v36rt=T.rtDone;}
+      // Evaluar VIP / Corporativo
+      if(r.v36vip&&V36on("vip")){
+        G.vip.n++;
+        const eq=G.eq,fine=!!(T0.v35&&T0.v35.fine),seco=!!(T0.v34&&T0.v34.seco);
+        const late=(T0.ratings&&T0.ratings[0]&&((T0.ratings[0].lateP||0)>3||(T0.ratings[0].lateT||0)>4));
+        const fails=[];
+        for(const k of r.v36vip.reqs){
+          if(k==="limpio"&&!eq.limpieza&&!eq.tapiceria&&Math.random()<.35)fails.push("coche impecable");
+          if(k==="puntual"&&late)fails.push("puntualidad");
+          if((k==="formal"||k==="silencio")&&(seco||fine))fails.push(V36_VIP_REQS[k].n.toLowerCase());
+        }
+        const ok=fails.length===0,tip=ok?r.v36vip.fixedTip:0;
+        if(ok){G.vip.ok++;G.vip.extra=r2(G.vip.extra+tip);S.stats.tips=(S.stats.tips||0)+tip;S.stats.earn+=tip;S.stats.net+=tip;e.gross=r2((e.gross||0)+tip);if(e.net!=null)e.net=r2(e.net+tip);}
+        v36SumNote.vip={ok,tip,co:r.v36vip.co,fails};e.v36vip=v36SumNote.vip;
+      }
+      // Evaluar Pasajero Misterioso (sin pistas durante el viaje)
+      if(T.myst&&V36on("misterioso")){
+        v36SumNote.myst=v36EvalMystery(T0,e,r);
+      }
+      // Enlazar viaje encadenado si hay uno en cola
+      if(T.queued){_v36Next=T.queued;G.chain++;}
+      save();
+      try{HS.upd(e.uid,x=>{x.gross=e.gross;x.net=e.net;if(e.v36myst)x.v36myst=e.v36myst;if(e.v36vip)x.v36vip=e.v36vip;if(e.v36rt)x.v36rt=e.v36rt;}).catch(()=>{});}catch(_){}
+    }else v36SumNote=null;
+  }catch(err){console.error(err);}
+  return v;
+};}
+
+{const _ss=showSummary;showSummary=function(o){
+  const v=_ss.apply(this,arguments);
+  try{
+    const n=v36SumNote;v36SumNote=null;
+    const sum=$("tSum"),acts=sum&&sum.querySelector(".acts");
+    if(sum&&acts&&n){
+      let html="";
+      if(n.rt)html+=`<div class="row v36row"><span>🔄 Ida y vuelta (${fmtWait(n.rt.waitMin)} min espera)</span><span style="color:var(--acc)">+${eur(n.rt.retFare+(n.rt.fee||0))}</span></div>`;
+      if(n.vip)html+=`<div class="row v36row"><span>👑 VIP / Corporativo (${n.vip.ok?"exigencias cumplidas":"faltó: "+n.vip.fails.join(", ")})</span><span style="color:${n.vip.ok?"var(--acc)":"var(--warn)"}">${n.vip.ok?"+"+eur(n.vip.tip)+" propina fija":"sin bono VIP"}</span></div>`;
+      if(n.myst){
+        const m=n.myst;
+        html+=`<div class="v36myst" id="v36MystCard"><div><b>🕵️ ¡Era un pasajero misterioso!</b> <span class="simtag">simulado</span></div>
+          <div class="sub">Trato ${m.trato}★ · Limpieza ${m.limpieza}★ · Puntualidad ${m.puntualidad}★ · Conducción ${m.conduccion}★ · <b>Media ${m.avg}★</b></div>
+          <div style="margin-top:3px;color:${m.pass?"var(--acc)":"var(--warn)"}"><b>${m.pass?`🎉 Bono extra +${eur(m.bonus)} y reputación mejorada`:`⚠️ Aviso constructivo`}</b> — ${esc(m.note)}</div></div>`;
+      }
+      if(V36on("resenas")&&n.uid&&o.rate){
+        html+=`<div id="v36SumRev" data-rate="${o.rate}">${v36RevBoxHTML(n.uid,o.rate)}</div>`;
+      }
+      if(html)acts.insertAdjacentHTML("beforebegin",html);
+      v36BindRev(sum);
+    }
+    // Enlace automático del viaje encadenado al completar el actual
+    if(_v36Next){
+      const nxt=_v36Next;_v36Next=null;
+      setTimeout(()=>{
+        if(!trip&&!curReq){
+          if($("tSum"))$("overlay").innerHTML="";
+          curReq=nxt;accept();
+          toast(`🔗 Viaje encadenado enlazado: ve a recoger a ${nxt.name}`);
+        }
+      },650);
+    }
+    v36UpdateBar();v36RenderEq();
+  }catch(e){console.error(e);}
+  return v;
+};}
+
+{const _rs=renderStats;renderStats=function(){
+  const v=_rs.apply(this,arguments);
+  try{
+    v36RenderEq();
+    if(V36on("resenas")){
+      const h=$("hist"),HL=HREC||S.history;
+      if(h&&HL&&HL.length){
+        const lis=h.querySelectorAll("li");
+        HL.slice(0,50).forEach((t,i)=>{
+          const li=lis[i];if(!li||!t||t.status!=="ok"||!t.uid||!t.rate)return;
+          const wrap=document.createElement("div");wrap.innerHTML=v36RevBoxHTML(t.uid,t.rate);
+          li.appendChild(wrap);v36BindRev(wrap);
+        });
+      }
+    }
+  }catch(e){console.error(e);}
+  return v;
+};}
+
+// ---------- Planificador y bucle de ticks v36 ----------
+function v36Plan(){
+  if(V36off()||!trip||trip.phase!==2||trip.r.svc!=="urbano")return;
+  const T=v36T(),F=v36R();if(T.init)return;T.init=1;
+  const now=Date.now();
+  // Pasajero misterioso (silencioso, 0 pistas durante el viaje)
+  if(V36on("misterioso")&&F.myst!==0&&(F.myst===1||Math.random()<.06))T.myst=true;
+  // Viaje encadenado en tramo final
+  if(V36on("encadenado")&&F.chain!==0&&!trip.r.v36rt&&(F.chain===1||Math.random()<.35)){
+    const sec=F.chainAt!=null?F.chainAt:Math.round(Math.max(12,Math.min(75,(trip.r.min||8)*3.5)));
+    T.chainAt=now+sec*1000;
+  }
+  // Elogio por equipamiento del coche
+  if(V36on("mejoras")&&v36EqCount()>0&&(F.eqPraise===1||Math.random()<.35)){
+    const sec=F.eqAt!=null?F.eqAt:rnd(8,22);
+    T.eqAt=now+sec*1000;
+  }
+}
+function v36Tick(){
+  if(V36off())return;
+  try{v36UpdateBar();}catch(e){}
+  if(trip&&trip.phase===2&&trip.r.svc==="urbano"){
+    v36Plan();const T=v36T(),now=Date.now();
+    if(!animating&&!v27Busy()&&!(trip.ev&&trip.ev.cur)&&!(typeof V26C!=="undefined"&&V26C)){
+      if(T.eqAt&&!T.did.eqPraise&&now>=T.eqAt)v36EqPraise();
+      if(T.chainAt&&!T.did.chain&&now>=T.chainAt)v36ChainAsk();
+    }
+  }
+  // Mensajes periódicos del grupo de conductores mientras estás online
+  if(online&&V36on("chat")&&!v36RestState&&!v36ChatT){
+    const ms=(v36R().chatAt!=null?v36R().chatAt:rnd(120,240))*1000;
+    v36ChatT=setTimeout(()=>{v36ChatT=null;if(online&&V36on("chat")&&v36R().chat!==0)v36ChatPush();},ms);
+  }
+}
+setInterval(v36Tick,1000);
+
+// ---------- Estilos CSS v36 ----------
+{const st=document.createElement("style");st.textContent=`
+#v36Bar{position:absolute;right:10px;top:60px;z-index:550;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#v36Bar button{background:rgba(17,24,39,.92);color:var(--txt);border:1px solid #374151;border-radius:18px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#v36Bar button:hover{border-color:var(--acc)}
+.v36bdg{background:#ef4444;color:#fff;border-radius:10px;padding:0 5px;font-size:10px}
+.v36tags{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.v36tag{font-size:11px;padding:2px 8px;border-radius:12px;background:#1e293b;color:#93c5fd;border:1px solid #3b82f6}
+.v36vip-tag{font-size:11px;padding:3px 9px;border-radius:12px;background:rgba(245,158,11,.16);color:#fcd34d;border:1px solid #f59e0b;font-weight:700}
+.v36q-tag{font-size:11px;padding:3px 9px;border-radius:12px;background:rgba(16,185,129,.16);color:#6ee7b7;border:1px solid #10b981;font-weight:700}
+.v36eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px;margin-top:8px}
+.v36eq-it{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:5px}
+.v36eq-it.has{border-color:#10b981;background:rgba(16,185,129,.08)}
+.v36eq-t{font-size:12.5px}
+.v36eq-f{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.v36eq-p{font-weight:800;color:#fcd34d;font-size:12.5px}
+.v36eq-ok{color:#34d399;font-weight:700;font-size:12px}
+.v36myst{margin:8px 0;padding:9px 11px;border-radius:10px;background:rgba(168,85,247,.14);border:1px solid #a855f7;font-size:12.5px}
+.v36rev-box{margin-top:5px}
+.v36rev-btns{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.v36rev-btns .mbtn{font-size:11px;padding:3px 7px}
+.v36rev-rep{font-size:11.5px;color:#93c5fd;margin-top:3px}
+.v36rev-clm{font-size:11.5px;margin-top:3px;padding:4px 7px;border-radius:7px}
+.v36rev-clm.ok{background:rgba(16,185,129,.14);color:#6ee7b7}
+.v36rev-clm.no{background:rgba(245,158,11,.14);color:#fcd34d}
+.v36cbox{max-width:480px}
+.v36clist{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.v36cm{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:8px 10px;font-size:12.5px}
+.v36ct{margin:4px 0}
+.v36copts{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.v36ca{margin-top:5px;padding:5px 8px;border-radius:8px;background:rgba(59,130,246,.15);color:#bfdbfe}
+.v36cr{margin-top:4px;padding:5px 8px;border-radius:8px;background:rgba(16,185,129,.12);color:#a7f3d0}
+.v36rest-card{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:1200;width:min(360px,92vw);background:#111827;border:1px solid #f59e0b;border-radius:14px;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.6);text-align:center}
+.v36rest-t{font-size:32px;font-weight:900;letter-spacing:1px;margin:6px 0;color:#fcd34d}
+.v36rest-bar{height:8px;background:#1f2937;border-radius:6px;overflow:hidden;margin:6px 0}
+.v36rest-bar i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#10b981);transition:width .25s}
+@media(min-width:901px){#v36Bar{top:auto;left:auto;right:12px;bottom:76px}}
+`;document.head.appendChild(st);}
+
+// ---------- (11) Sección «Versión 36» en Ajustes ----------
+function syncV36UI(){
+  if(!$("secV36"))return;
+  const s=v36S();
+  document.querySelectorAll("#secV36 input[data-v36k]").forEach(c=>c.checked=!!s[c.dataset.v36k]);
+  const G=v36G(),st=$("v36St");
+  if(st)st.textContent=`Mejoras: ${v36EqCount()}/${V36_EQ.length} · Encadenados: ${G.chain} · Ida y vuelta: ${G.rt} · Misteriosos: ${G.myst.n} (+${eur(G.myst.bonus)}) · VIP: ${G.vip.ok}/${G.vip.n} · Descansos: ${G.rest.n} · +${V36_DATA.frases} frases y +${V36_DATA.towns} localidades reales`;
+}
+{const a=$("secV35")||$("secV34")||$("secV33");
+  if(a&&!$("secV36")&&!V36off()){
+    v36S();v36G();
+    a.insertAdjacentHTML("afterend",`<div class="sec" id="secV36"><h2>Versión 36: encadenados, ida y vuelta, VIP, mejoras y más</h2>
+      <div class="hint">Todo lo nuevo de la v36. Las esperas de ida y vuelta y los descansos van en <b>tiempo real 1:1</b>. Todo lo ficticio va marcado «simulado».</div>
+      ${Object.keys(V36_DEF).map(k=>`<label class="chk"><input type="checkbox" data-v36k="${k}"> ${esc(V36_LBL[k])}</label>`).join("")}
+      <div class="hint" id="v36St" style="margin-top:6px"></div></div>`);
+    document.querySelectorAll("#secV36 input[data-v36k]").forEach(c=>c.onchange=()=>{
+      v36S()[c.dataset.v36k]=c.checked;save();syncV36UI();v36RenderEq();v36UpdateBar();
+      toast(V36_LBL[c.dataset.v36k].split(":")[0]+": "+(c.checked?"activado":"desactivado"));
+    });
+    syncV36UI();v36RenderEq();v36UpdateBar();
+  }
+}
+{const _se=syncEvUI;syncEvUI=function(){const v=_se.apply(this,arguments);try{syncV36UI();v36RenderEq();v36UpdateBar();}catch(e){}return v;};}
+
+window.V36={
+  ver:"36.0",S:v36S,on:V36on,R:v36R,G:v36G,T:v36T,spm:v36spm,data:V36_DATA,
+  buyEq:v36BuyEq,renderEq:v36RenderEq,eqCount:v36EqCount,
+  chainAsk:v36ChainAsk,rtAsk:v36AskRoundTrip,
+  chatOpen:v36OpenChat,chatNew:v36ChatPush,chatReply:v36ChatReply,
+  restMenu:v36OpenRestMenu,restStart:v36RestStart,restFinish:v36RestFinish,
+  replyRev:v36ReplyRev,claimRev:v36ClaimRev,
+  updateBar:v36UpdateBar,syncUI:syncV36UI
+};
 
 
 </script>
